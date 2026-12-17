@@ -2,7 +2,7 @@
 // With internet, the newest version is always fetched first, so updates
 // show up right away. Without internet, the saved copy is used.
 // Change VERSION whenever the app's files change.
-const VERSION = "rhyan-v7";
+const VERSION = "rhyan-v8";
 const FILES = [
   "./",
   "./index.html",
