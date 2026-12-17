@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sparkle Studio">
+<meta name="theme-color" content="#ff8cc6">
+<title>Sparkle Studio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Home screen: pick a page -->
+<section id="menu" class="screen">
+  <h1 class="title">✨ Sparkle Studio ✨</h1>
+  <div id="tiles" class="tiles"></div>
+</section>
+
+<!-- Drawing screen -->
+<section id="studio" class="screen hidden">
+  <nav class="bar tools" id="tools">
+    <button class="btn home" id="homeBtn" aria-label="Home">🏠</button>
+    <button class="btn tool" data-tool="pen" aria-label="Crayon">🖍️</button>
+    <button class="btn tool" data-tool="rainbow" aria-label="Rainbow brush">🌈</button>
+    <button class="btn tool" data-tool="glitter" aria-label="Glitter brush">✨</button>
+    <button class="btn tool" data-tool="fill" aria-label="Paint bucket">🪣</button>
+    <button class="btn tool" data-tool="sticker" id="stickerBtn" aria-label="Stickers">🦄</button>
+    <button class="btn tool" data-tool="eraser" aria-label="Eraser">🧽</button>
+    <span class="spacer"></span>
+    <button class="btn action" id="undoBtn" aria-label="Undo">↩️</button>
+    <button class="btn action" id="saveBtn" aria-label="Save picture">📷</button>
+    <button class="btn action" id="clearBtn" aria-label="Start over">🗑️</button>
+  </nav>
+
+  <main class="stage-wrap" id="stageWrap">
+    <div class="stage" id="stage">
+      <canvas id="drawCanvas"></canvas>
+      <canvas id="lineCanvas"></canvas>
+    </div>
+  </main>
+
+  <aside class="bar palette" id="palette">
+    <div class="sizes" id="sizes">
+      <button class="size" data-size="0" aria-label="Small"><span></span></button>
+      <button class="size" data-size="1" aria-label="Medium"><span></span></button>
+      <button class="size" data-size="2" aria-label="Big"><span></span></button>
+    </div>
+    <div class="colors" id="colors"></div>
+  </aside>
+</section>
+
+<!-- Sticker picker -->
+<div id="stickerSheet" class="overlay hidden">
+  <div class="sheet stickers">
+    <div class="sticker-grid" id="stickerGrid"></div>
+    <button class="btn close" id="stickerClose" aria-label="Close">❌</button>
+  </div>
+</div>
+
+<!-- Start over? -->
+<div id="confirmSheet" class="overlay hidden">
+  <div class="sheet confirm">
+    <div class="big-emoji">🗑️❓</div>
+    <div class="confirm-row">
+      <button class="btn yes" id="confirmYes" aria-label="Yes, start over">✅</button>
+      <button class="btn no" id="confirmNo" aria-label="No, keep it">❌</button>
+    </div>
+  </div>
+</div>
+
+<!-- Save fallback (if the share sheet isn't available) -->
+<div id="saveSheet" class="overlay hidden">
+  <div class="sheet save">
+    <p>Press and hold the picture, then tap <b>Save to Photos</b>.</p>
+    <img id="saveImg" alt="Your picture">
+    <button class="btn close" id="saveClose" aria-label="Close">❌</button>
+  </div>
+</div>
+
+<script src="pages.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

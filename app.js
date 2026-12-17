@@ -1,0 +1,653 @@
+(function () {
+  "use strict";
+
+  // Pictures are always 1600 x 1200 (4:3, the shape of an iPad screen),
+  // whatever the size of the screen or which way the iPad is turned.
+  const W = 1600;
+  const H = 1200;
+  const MAX_UNDO = 10;
+
+  const COLORS = [
+    "#ff3b5c", "#ff9f1c", "#ffe14d", "#ffc300",
+    "#4cd964", "#2ed3b7", "#7fd8ff", "#3b8bff",
+    "#a259ff", "#d4b3ff", "#ff4fa3", "#ffb3d9",
+    "#ffd1b3", "#a0522d", "#ffffff", "#222222",
+  ];
+
+  const STICKERS = [
+    "🦄", "🦋", "🌈", "👑", "👸", "🧚‍♀️", "🧜‍♀️", "🪄", "🏰", "💖",
+    "💕", "💗", "💜", "⭐", "🌟", "✨", "💫", "🌙", "☀️", "☁️",
+    "🌸", "🌺", "🌷", "🌻", "🌼", "🍄", "🎀", "💎", "🎈", "🫧",
+    "🐱", "🐶", "🐰", "🐻", "🐼", "🐨", "🦊", "🐷", "🐸", "🐥",
+    "🐞", "🐝", "🐢", "🐠", "🐬", "🦩", "🦜", "🍓", "🧁", "🍭",
+  ];
+
+  // brush widths in picture pixels: [small, medium, big]
+  const WIDTHS = {
+    pen: [8, 20, 44],
+    rainbow: [10, 24, 50],
+    glitter: [24, 46, 84],
+    eraser: [24, 56, 110],
+  };
+  const STICKER_SIZES = [110, 190, 300];
+
+  const state = {
+    page: null, // null = blank page, otherwise a coloring page
+    pageId: "blank",
+    tool: "pen",
+    color: "#ff4fa3",
+    size: 1,
+    sticker: "🦄",
+  };
+
+  // ---------- elements ----------
+  const $ = (id) => document.getElementById(id);
+  const menu = $("menu");
+  const studio = $("studio");
+  const stage = $("stage");
+  const stageWrap = $("stageWrap");
+  const drawCanvas = $("drawCanvas");
+  const lineCanvas = $("lineCanvas");
+  drawCanvas.width = lineCanvas.width = W;
+  drawCanvas.height = lineCanvas.height = H;
+  const dctx = drawCanvas.getContext("2d", { willReadFrequently: true });
+  const lctx = lineCanvas.getContext("2d", { willReadFrequently: true });
+  let lineData = null; // outline pixels of the current coloring page
+
+  // ---------- saving drawings on the iPad (IndexedDB) ----------
+  const store = (function () {
+    let dbPromise = null;
+    function db() {
+      if (!dbPromise) {
+        dbPromise = new Promise((resolve, reject) => {
+          const req = indexedDB.open("sparkle-studio", 1);
+          req.onupgradeneeded = () => req.result.createObjectStore("art");
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+      return dbPromise;
+    }
+    function run(mode, fn) {
+      return db().then((d) => new Promise((resolve, reject) => {
+        const tx = d.transaction("art", mode);
+        const req = fn(tx.objectStore("art"));
+        tx.oncomplete = () => resolve(req && req.result);
+        tx.onerror = () => reject(tx.error);
+      })).catch(() => null);
+    }
+    return {
+      get: (key) => run("readonly", (s) => s.get(key)),
+      put: (key, blob) => run("readwrite", (s) => s.put(blob, key)),
+    };
+  })();
+
+  function blobToImage(blob) {
+    return new Promise((resolve) => {
+      if (!blob) return resolve(null);
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    });
+  }
+
+  let saveTimer = null;
+  function saveSoon(delay) {
+    clearTimeout(saveTimer);
+    const id = state.pageId;
+    saveTimer = setTimeout(() => {
+      drawCanvas.toBlob((blob) => blob && store.put(id, blob), "image/png");
+    }, delay == null ? 700 : delay);
+  }
+  function saveNow() {
+    clearTimeout(saveTimer);
+    const id = state.pageId;
+    return new Promise((resolve) => {
+      drawCanvas.toBlob((blob) => {
+        if (!blob) return resolve();
+        store.put(id, blob).then(resolve);
+      }, "image/png");
+    });
+  }
+
+  // ---------- home screen ----------
+  function buildMenu() {
+    const tiles = $("tiles");
+    tiles.innerHTML = "";
+    const entries = [{ id: "blank", label: "🖍️ 📄", page: null }].concat(
+      window.COLORING_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg }))
+    );
+    for (const entry of entries) {
+      const btn = document.createElement("button");
+      btn.className = "tile" + (entry.page ? "" : " blank");
+      const c = document.createElement("canvas");
+      c.width = 400;
+      c.height = 300;
+      const label = document.createElement("span");
+      label.className = "label";
+      label.textContent = entry.label;
+      btn.append(c, label);
+      btn.addEventListener("click", () => openPage(entry.id));
+      tiles.append(btn);
+      drawThumb(c, entry);
+    }
+  }
+
+  function drawThumb(c, entry) {
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, c.width, c.height);
+    store.get(entry.id).then(blobToImage).then((img) => {
+      if (img) ctx.drawImage(img, 0, 0, c.width, c.height);
+      if (entry.page) window.renderPage(ctx, entry.page, c.width, c.height);
+    });
+  }
+
+  function showMenu() {
+    saveNow().then(() => {
+      studio.classList.add("hidden");
+      menu.classList.remove("hidden");
+      buildMenu();
+    });
+  }
+
+  // ---------- opening a page ----------
+  function openPage(id) {
+    state.pageId = id;
+    state.page = window.COLORING_PAGES.find((p) => p.id === id) || null;
+    undoStack.length = 0;
+
+    lctx.clearRect(0, 0, W, H);
+    lineData = null;
+    if (state.page) {
+      window.renderPage(lctx, state.page, W, H);
+      lineData = lctx.getImageData(0, 0, W, H).data;
+    }
+    dctx.clearRect(0, 0, W, H);
+    store.get(id).then(blobToImage).then((img) => {
+      if (img && state.pageId === id) dctx.drawImage(img, 0, 0, W, H);
+    });
+
+    // coloring pages start with the paint bucket, blank pages with the crayon
+    setTool(state.page ? "fill" : "pen");
+    menu.classList.add("hidden");
+    studio.classList.remove("hidden");
+    fitStage();
+  }
+
+  function fitStage() {
+    if (studio.classList.contains("hidden")) return;
+    const r = stageWrap.getBoundingClientRect();
+    const availW = r.width - 20;
+    const availH = r.height - 20;
+    let w = Math.min(availW, (availH * W) / H);
+    w = Math.max(100, Math.floor(w));
+    stage.style.width = w + "px";
+    stage.style.height = Math.floor((w * H) / W) + "px";
+  }
+  window.addEventListener("resize", fitStage);
+  window.addEventListener("orientationchange", () => setTimeout(fitStage, 300));
+
+  // ---------- toolbar ----------
+  const toolButtons = document.querySelectorAll(".btn.tool");
+  function setTool(tool) {
+    state.tool = tool;
+    toolButtons.forEach((b) => b.classList.toggle("on", b.dataset.tool === tool));
+  }
+  toolButtons.forEach((b) => {
+    b.addEventListener("click", () => {
+      if (b.dataset.tool === "sticker") {
+        openSheet("stickerSheet");
+      } else {
+        setTool(b.dataset.tool);
+      }
+    });
+  });
+
+  const colorsEl = $("colors");
+  COLORS.forEach((col) => {
+    const b = document.createElement("button");
+    b.className = "color";
+    b.style.background = col;
+    b.dataset.color = col;
+    b.setAttribute("aria-label", "Color");
+    b.addEventListener("click", () => setColor(col));
+    colorsEl.append(b);
+  });
+  function setColor(col) {
+    state.color = col;
+    colorsEl.querySelectorAll(".color").forEach((b) => b.classList.toggle("on", b.dataset.color === col));
+    document.querySelectorAll(".size span").forEach((s) => {
+      s.style.background = col;
+      s.style.boxShadow = col === "#ffffff" ? "0 0 0 2px #bbb" : "none";
+    });
+    if (state.tool === "eraser" || state.tool === "sticker") setTool("pen");
+  }
+
+  const sizeButtons = document.querySelectorAll(".size");
+  function setSize(i) {
+    state.size = i;
+    sizeButtons.forEach((b) => b.classList.toggle("on", Number(b.dataset.size) === i));
+  }
+  sizeButtons.forEach((b) => b.addEventListener("click", () => setSize(Number(b.dataset.size))));
+
+  // stickers
+  const stickerGrid = $("stickerGrid");
+  STICKERS.forEach((s) => {
+    const b = document.createElement("button");
+    b.textContent = s;
+    b.addEventListener("click", () => {
+      state.sticker = s;
+      $("stickerBtn").textContent = s;
+      setTool("sticker");
+      closeSheet("stickerSheet");
+    });
+    stickerGrid.append(b);
+  });
+
+  function openSheet(id) { $(id).classList.remove("hidden"); }
+  function closeSheet(id) { $(id).classList.add("hidden"); }
+  $("stickerClose").addEventListener("click", () => closeSheet("stickerSheet"));
+  $("saveClose").addEventListener("click", () => closeSheet("saveSheet"));
+  document.querySelectorAll(".overlay").forEach((o) =>
+    o.addEventListener("click", (e) => { if (e.target === o) o.classList.add("hidden"); })
+  );
+
+  $("homeBtn").addEventListener("click", showMenu);
+  $("undoBtn").addEventListener("click", undo);
+  $("clearBtn").addEventListener("click", () => openSheet("confirmSheet"));
+  $("confirmNo").addEventListener("click", () => closeSheet("confirmSheet"));
+  $("confirmYes").addEventListener("click", () => {
+    pushUndo();
+    dctx.clearRect(0, 0, W, H);
+    saveSoon(0);
+    closeSheet("confirmSheet");
+  });
+  $("saveBtn").addEventListener("click", savePicture);
+
+  // ---------- undo ----------
+  const undoStack = [];
+  function pushUndo() {
+    undoStack.push(dctx.getImageData(0, 0, W, H));
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+  }
+  function undo() {
+    const snap = undoStack.pop();
+    if (!snap) return;
+    dctx.putImageData(snap, 0, 0);
+    saveSoon();
+  }
+
+  // ---------- drawing ----------
+  let active = null; // the pointer that is drawing right now
+  let lastPenTime = 0;
+
+  function toCanvas(e) {
+    const r = drawCanvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - r.left) * W) / r.width,
+      y: ((e.clientY - r.top) * H) / r.height,
+      p: e.pointerType === "pen" ? Math.min(1.6, Math.max(0.4, 0.35 + (e.pressure || 0.5) * 1.3)) : 1,
+    };
+  }
+
+  stage.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    const isPen = e.pointerType === "pen";
+    if (isPen) lastPenTime = Date.now();
+
+    if (active) {
+      // Pencil touches down while a hand (palm) is drawing: throw away the palm's line.
+      if (isPen && active.type !== "pen") {
+        cancelStroke();
+      } else {
+        return;
+      }
+    }
+    // Palm rejection: ignore fingers while the Pencil is in use.
+    if (!isPen && Date.now() - lastPenTime < 1500) return;
+
+    const pt = toCanvas(e);
+    if (state.tool === "fill") {
+      pushUndo();
+      if (floodFill(Math.floor(pt.x), Math.floor(pt.y), state.color)) {
+        burst(e, ["✨", "💖", "⭐"]);
+        saveSoon();
+      } else {
+        undoStack.pop();
+      }
+      return;
+    }
+    if (state.tool === "sticker") {
+      pushUndo();
+      stamp(pt);
+      burst(e, ["✨", "🌟", "💫"]);
+      saveSoon();
+      return;
+    }
+
+    try { stage.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    pushUndo();
+    active = { id: e.pointerId, type: e.pointerType, last: pt, mid: pt, dist: 0 };
+    dot(pt);
+  });
+
+  stage.addEventListener("pointermove", (e) => {
+    if (!active || e.pointerId !== active.id) return;
+    e.preventDefault();
+    if (e.pointerType === "pen") lastPenTime = Date.now();
+    const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of events.length ? events : [e]) segment(toCanvas(ev));
+  });
+
+  function endStroke(e) {
+    if (!active || e.pointerId !== active.id) return;
+    finish();
+    active = null;
+    saveSoon();
+  }
+  stage.addEventListener("pointerup", endStroke);
+  stage.addEventListener("pointercancel", endStroke);
+
+  function cancelStroke() {
+    const snap = undoStack.pop();
+    if (snap) dctx.putImageData(snap, 0, 0);
+    active = null;
+  }
+
+  function width(pt) {
+    const base = WIDTHS[state.tool] ? WIDTHS[state.tool][state.size] : 20;
+    return base * pt.p;
+  }
+
+  function strokeColor() {
+    if (state.tool === "rainbow") return `hsl(${(active.dist * 0.35) % 360}, 95%, 60%)`;
+    return state.color;
+  }
+
+  function prepare() {
+    dctx.globalCompositeOperation = state.tool === "eraser" ? "destination-out" : "source-over";
+    dctx.lineCap = "round";
+    dctx.lineJoin = "round";
+  }
+
+  function dot(pt) {
+    prepare();
+    if (state.tool === "glitter") {
+      glitter(pt, pt, width(pt));
+    } else {
+      dctx.fillStyle = state.tool === "eraser" ? "#000" : strokeColor();
+      dctx.beginPath();
+      dctx.arc(pt.x, pt.y, width(pt) / 2, 0, Math.PI * 2);
+      dctx.fill();
+    }
+    dctx.globalCompositeOperation = "source-over";
+  }
+
+  function segment(pt) {
+    const a = active;
+    const mid = { x: (a.last.x + pt.x) / 2, y: (a.last.y + pt.y) / 2, p: (a.last.p + pt.p) / 2 };
+    const len = Math.hypot(pt.x - a.last.x, pt.y - a.last.y);
+    if (len < 0.5) return;
+    prepare();
+    if (state.tool === "glitter") {
+      glitter(a.mid, mid, width(mid));
+    } else {
+      dctx.strokeStyle = state.tool === "eraser" ? "#000" : strokeColor();
+      dctx.lineWidth = width(mid);
+      dctx.beginPath();
+      dctx.moveTo(a.mid.x, a.mid.y);
+      dctx.quadraticCurveTo(a.last.x, a.last.y, mid.x, mid.y);
+      dctx.stroke();
+    }
+    dctx.globalCompositeOperation = "source-over";
+    a.dist += len;
+    a.mid = mid;
+    a.last = pt;
+  }
+
+  function finish() {
+    const a = active;
+    if (!a) return;
+    if (Math.hypot(a.last.x - a.mid.x, a.last.y - a.mid.y) > 0.5) {
+      prepare();
+      if (state.tool === "glitter") {
+        glitter(a.mid, a.last, width(a.last));
+      } else {
+        dctx.strokeStyle = state.tool === "eraser" ? "#000" : strokeColor();
+        dctx.lineWidth = width(a.last);
+        dctx.beginPath();
+        dctx.moveTo(a.mid.x, a.mid.y);
+        dctx.lineTo(a.last.x, a.last.y);
+        dctx.stroke();
+      }
+      dctx.globalCompositeOperation = "source-over";
+    }
+  }
+
+  // Glitter: a soft line of colour covered in twinkly specks and little sparkles.
+  const rgbCache = {};
+  function rgb(hex) {
+    if (!rgbCache[hex]) {
+      const n = parseInt(hex.slice(1), 16);
+      rgbCache[hex] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    return rgbCache[hex];
+  }
+  function glitter(from, to, w) {
+    const [r, g, b] = rgb(state.color);
+    dctx.lineWidth = w * 0.75;
+    dctx.strokeStyle = `rgba(${r},${g},${b},0.5)`;
+    dctx.beginPath();
+    dctx.moveTo(from.x, from.y);
+    dctx.lineTo(to.x, to.y);
+    dctx.stroke();
+
+    const len = Math.hypot(to.x - from.x, to.y - from.y);
+    const steps = Math.max(1, Math.ceil(len / (w * 0.2)));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const cx = from.x + (to.x - from.x) * t;
+      const cy = from.y + (to.y - from.y) * t;
+      for (let k = 0; k < 7; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = Math.random() * w * 0.55;
+        const x = cx + Math.cos(ang) * dist;
+        const y = cy + Math.sin(ang) * dist;
+        const roll = Math.random();
+        let col;
+        if (roll < 0.15) col = "rgba(255,255,255,0.95)";
+        else if (roll < 0.25) col = "rgba(255,215,90,0.9)";
+        else {
+          const m = Math.random() * 0.55; // mix with white for shimmer
+          col = `rgb(${Math.round(r + (255 - r) * m)},${Math.round(g + (255 - g) * m)},${Math.round(b + (255 - b) * m)})`;
+        }
+        dctx.fillStyle = col;
+        dctx.beginPath();
+        dctx.arc(x, y, 1.5 + Math.random() * w * 0.09, 0, Math.PI * 2);
+        dctx.fill();
+      }
+      if (Math.random() < 0.05) twinkle(cx + (Math.random() - 0.5) * w, cy + (Math.random() - 0.5) * w, w * (0.3 + Math.random() * 0.3));
+    }
+  }
+  function twinkle(x, y, R) {
+    dctx.fillStyle = "rgba(255,255,255,0.95)";
+    dctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const rad = i % 2 ? R * 0.22 : R;
+      const a = -Math.PI / 2 + (i * Math.PI) / 4;
+      const px = x + rad * Math.cos(a);
+      const py = y + rad * Math.sin(a);
+      if (i) dctx.lineTo(px, py); else dctx.moveTo(px, py);
+    }
+    dctx.closePath();
+    dctx.fill();
+  }
+
+  // ---------- stickers ----------
+  function stamp(pt) {
+    const size = STICKER_SIZES[state.size];
+    dctx.save();
+    dctx.translate(pt.x, pt.y);
+    dctx.rotate((Math.random() - 0.5) * 0.4);
+    dctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    dctx.textAlign = "center";
+    dctx.textBaseline = "middle";
+    dctx.fillText(state.sticker, 0, 0);
+    dctx.restore();
+  }
+
+  // ---------- paint bucket ----------
+  // Fills the area under the finger. On coloring pages the black outlines
+  // are the walls; on a blank page, the lines she has drawn are.
+  function floodFill(x, y, hex) {
+    if (x < 0 || y < 0 || x >= W || y >= H) return false;
+    const img = dctx.getImageData(0, 0, W, H);
+    const data = img.data;
+    const line = lineData;
+    const wall = (i) => line && line[i * 4 + 3] > 90;
+
+    let seed = y * W + x;
+    if (wall(seed)) {
+      // tapped right on an outline: look nearby for a spot to fill
+      seed = -1;
+      for (let r = 1; r <= 12 && seed < 0; r++) {
+        for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) {
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && ny >= 0 && nx < W && ny < H && !wall(ny * W + nx)) { seed = ny * W + nx; break; }
+        }
+      }
+      if (seed < 0) return false;
+    }
+
+    const s4 = seed * 4;
+    const tr = data[s4], tg = data[s4 + 1], tb = data[s4 + 2], ta = data[s4 + 3];
+    const [fr, fg, fb] = rgb(hex);
+    if (ta > 250 && Math.abs(tr - fr) + Math.abs(tg - fg) + Math.abs(tb - fb) < 10) return false;
+
+    const TOL = 60;
+    const mask = new Uint8Array(W * H);
+    const same = (i) => {
+      if (mask[i] || wall(i)) return false;
+      const j = i * 4;
+      if (ta < 20 && data[j + 3] < 20) return true; // both see-through
+      return Math.abs(data[j] - tr) + Math.abs(data[j + 1] - tg) + Math.abs(data[j + 2] - tb) + Math.abs(data[j + 3] - ta) <= TOL;
+    };
+
+    // scanline flood fill
+    const stack = [seed];
+    while (stack.length) {
+      const i = stack.pop();
+      if (!same(i)) continue;
+      const row = Math.floor(i / W) * W;
+      let l = i, r = i;
+      while (l > row && same(l - 1)) l--;
+      while (r < row + W - 1 && same(r + 1)) r++;
+      for (let k = l; k <= r; k++) {
+        mask[k] = 1;
+        if (k >= W && !mask[k - W]) stack.push(k - W);
+        if (k < W * H - W && !mask[k + W]) stack.push(k + W);
+      }
+    }
+
+    // Grow the filled area a little so no white halo is left along the edges.
+    // One step into anything, then a few more steps tucked under the outlines.
+    const grow = (onlyUnderLines) => {
+      const add = [];
+      for (let i = 0; i < W * H; i++) {
+        if (mask[i]) continue;
+        if (onlyUnderLines && !wall(i)) continue;
+        const xx = i % W;
+        if ((xx > 0 && mask[i - 1] === 1) || (xx < W - 1 && mask[i + 1] === 1) ||
+            (i >= W && mask[i - W] === 1) || (i < W * H - W && mask[i + W] === 1)) add.push(i);
+      }
+      for (const i of add) mask[i] = 1;
+    };
+    grow(false);
+    if (line) { grow(true); grow(true); grow(true); }
+
+    for (let i = 0; i < W * H; i++) {
+      if (!mask[i]) continue;
+      const j = i * 4;
+      data[j] = fr; data[j + 1] = fg; data[j + 2] = fb; data[j + 3] = 255;
+    }
+    dctx.putImageData(img, 0, 0);
+    return true;
+  }
+
+  // ---------- little sparkle burst ----------
+  function burst(e, emojis) {
+    const r = stage.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    for (let i = 0; i < 7; i++) {
+      const s = document.createElement("span");
+      s.className = "burst";
+      s.textContent = emojis[i % emojis.length];
+      const a = (i / 7) * Math.PI * 2 + Math.random() * 0.5;
+      const d = 50 + Math.random() * 40;
+      s.style.left = x + "px";
+      s.style.top = y + "px";
+      s.style.setProperty("--dx", Math.cos(a) * d + "px");
+      s.style.setProperty("--dy", Math.sin(a) * d + "px");
+      stage.append(s);
+      setTimeout(() => s.remove(), 750);
+    }
+  }
+
+  // ---------- save to Photos ----------
+  function savePicture() {
+    const out = document.createElement("canvas");
+    out.width = W;
+    out.height = H;
+    const o = out.getContext("2d");
+    o.fillStyle = "#fff";
+    o.fillRect(0, 0, W, H);
+    o.drawImage(drawCanvas, 0, 0);
+    o.drawImage(lineCanvas, 0, 0);
+    const url = out.toDataURL("image/png");
+
+    // Build the file right away (no waiting) so the iPad's share sheet is allowed to open.
+    const bin = atob(url.split(",")[1]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    let file = null;
+    try {
+      file = new File([bytes], "sparkle-art.png", { type: "image/png" });
+    } catch (err) { /* older Safari */ }
+
+    const fallback = () => {
+      $("saveImg").src = url;
+      openSheet("saveSheet");
+    };
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch((err) => {
+        if (!err || err.name !== "AbortError") fallback();
+      });
+    } else {
+      fallback();
+    }
+  }
+
+  // ---------- keep the iPad from zooming or scrolling while drawing ----------
+  const scrollable = (t) => t.closest && (t.closest("#menu") || t.closest(".sheet"));
+  document.addEventListener("touchmove", (e) => { if (!scrollable(e.target)) e.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturestart", (e) => e.preventDefault());
+  document.addEventListener("dblclick", (e) => e.preventDefault());
+  document.addEventListener("contextmenu", (e) => { if (!e.target.closest("#saveSheet")) e.preventDefault(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && !studio.classList.contains("hidden")) saveNow();
+  });
+
+  // ---------- start ----------
+  setColor(state.color);
+  setSize(1);
+  setTool("pen");
+  buildMenu();
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
+})();
