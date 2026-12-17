@@ -239,6 +239,90 @@
       burst({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }, ["🎉", "💜", "⭐", "✨"]);
     }
   }
+  // ---------- noticing when a lesson step has been traced ----------
+  // The current step's lines are drawn small (1/4 size) as a mask. A step is
+  // done when most of those lines have something she drew close by.
+  const SMALL_W = W / 4, SMALL_H = H / 4;
+  const NEAR = 5; // how close counts, in small pixels (about a finger's width on the line)
+  const DONE_AT = 0.8; // 80% of the step traced...
+  const EACH_PART_AT = 0.5; // ...and at least half of every part (e.g. every petal)
+  const maskCanvas = document.createElement("canvas");
+  maskCanvas.width = SMALL_W;
+  maskCanvas.height = SMALL_H;
+  const mctx = maskCanvas.getContext("2d", { willReadFrequently: true });
+  let guideCache = { key: "", points: [] };
+
+  // one list of points for each part of the current step
+  function guideParts() {
+    const key = state.pageId + ":" + state.step;
+    if (guideCache.key === key) return guideCache.points;
+    const parts = [];
+    for (const d of state.page.steps[state.step]) {
+      mctx.clearRect(0, 0, SMALL_W, SMALL_H);
+      window.renderPage(mctx, { draw: (pp) => pp.s(d) }, SMALL_W, SMALL_H);
+      const data = mctx.getImageData(0, 0, SMALL_W, SMALL_H).data;
+      const points = [];
+      for (let y = 0; y < SMALL_H; y += 2) {
+        for (let x = 0; x < SMALL_W; x += 2) {
+          if (data[(y * SMALL_W + x) * 4 + 3] > 100) points.push(y * SMALL_W + x);
+        }
+      }
+      if (points.length) parts.push(points);
+    }
+    guideCache = { key, points: parts };
+    return parts;
+  }
+
+  // returns true when the step counts as traced
+  function stepTraced() {
+    const parts = guideParts();
+    if (!parts.length) return false;
+    mctx.clearRect(0, 0, SMALL_W, SMALL_H);
+    mctx.drawImage(drawCanvas, 0, 0, SMALL_W, SMALL_H);
+    const data = mctx.getImageData(0, 0, SMALL_W, SMALL_H).data;
+    let total = 0, totalHit = 0, everyPart = true;
+    for (const points of parts) {
+      const hit = countNear(points, data);
+      total += points.length;
+      totalHit += hit;
+      if (hit / points.length < EACH_PART_AT) everyPart = false;
+    }
+    return everyPart && totalHit / total >= DONE_AT;
+  }
+  function countNear(points, data) {
+    let hit = 0;
+    for (const i of points) {
+      const x = i % SMALL_W, y = (i - x) / SMALL_W;
+      search: for (let dy = -NEAR; dy <= NEAR; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= SMALL_H) continue;
+        for (let dx = -NEAR; dx <= NEAR; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= SMALL_W || dx * dx + dy * dy > NEAR * NEAR) continue;
+          if (data[(yy * SMALL_W + xx) * 4 + 3] > 20) { hit++; break search; }
+        }
+      }
+    }
+    return hit;
+  }
+
+  const inLessonStep = () => state.page && state.page.lesson && state.step < state.page.steps.length;
+  let tracedBefore = false;
+  let advanceTimer = null;
+  function checkStepDone() {
+    if (!inLessonStep()) return;
+    // only move on when this line finished the step (not when going back to a step already done)
+    if (!tracedBefore && stepTraced()) {
+      const r = stage.getBoundingClientRect();
+      burst({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }, ["⭐", "💜", "✨"]);
+      const from = state.step;
+      clearTimeout(advanceTimer);
+      advanceTimer = setTimeout(() => {
+        if (inLessonStep() && state.step === from) goStep(from + 1);
+      }, 700);
+    }
+  }
+
   $("stepBack").addEventListener("click", () => goStep(state.step - 1));
   $("stepNext").addEventListener("click", () => goStep(state.step + 1));
 
@@ -476,6 +560,7 @@
 
     try { stage.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     pushUndo();
+    if (inLessonStep() && state.tool !== "eraser") tracedBefore = stepTraced();
     active = { id: e.pointerId, type: e.pointerType, last: pt, mid: pt, dist: 0 };
     dot(pt);
   });
@@ -493,6 +578,7 @@
     finish();
     active = null;
     saveSoon();
+    if (state.tool !== "eraser") checkStepDone();
   }
   stage.addEventListener("pointerup", endStroke);
   stage.addEventListener("pointercancel", endStroke);
