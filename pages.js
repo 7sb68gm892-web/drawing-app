@@ -329,31 +329,40 @@
   // Draw a page's outlines onto a 2D canvas context of any size.
   // Tracing pages (page.trace) are drawn as grey dotted guides instead.
   const DOT = 15; // gap between dots on tracing guides
-  function renderPage(ctx, page, width, height) {
+  function renderPage(ctx, page, width, height, step) {
     const scale = Math.min(width / 800, height / 600);
     ctx.save();
     ctx.translate((width - 800 * scale) / 2, (height - 600 * scale) / 2);
     ctx.scale(scale, scale);
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    const trace = !!page.trace;
+    // How lines look:
+    //   solid  black outlines (coloring pages)
+    //   trace  grey dots to trace
+    //   now    big purple dots: the part to trace in this step of a lesson
+    //   faint  pale dots: parts of a lesson already done
+    //   soft   thin grey lines: the finished picture of a lesson
+    let mode = page.trace ? "trace" : "solid";
+    let baseK = 1;
+    const STYLES = {
+      solid: { color: "#2b2b2b", width: 7, gap: 0 },
+      trace: { color: "#a3a7bd", width: 8, gap: DOT },
+      now: { color: "#b44dff", width: 11, gap: 17 },
+      faint: { color: "#d6d8e4", width: 6, gap: DOT },
+      soft: { color: "#8d90a6", width: 6, gap: 0 },
+    };
 
     function line(path, k) {
-      k = k || 1; // k = how much the drawing is scaled at this moment
-      if (trace) {
-        ctx.strokeStyle = "#a3a7bd";
-        ctx.lineWidth = 8 / k;
-        ctx.setLineDash([0.01, DOT / k]);
-      } else {
-        ctx.strokeStyle = "#2b2b2b";
-        ctx.lineWidth = 7 / k;
-        ctx.setLineDash([]);
-      }
+      k = (k || 1) * baseK; // k = how much the drawing is scaled at this moment
+      const st = STYLES[mode];
+      ctx.strokeStyle = st.color;
+      ctx.lineWidth = st.width / k;
+      ctx.setLineDash(st.gap ? [0.01, st.gap / k] : []);
       ctx.stroke(path);
       ctx.setLineDash([]);
     }
     function startDots(d, k) {
-      k = k || 1;
+      k = (k || 1) * baseK;
       const re = /M\s*(-?[\d.]+)[,\s]+(-?[\d.]+)/g;
       let m;
       while ((m = re.exec(d))) {
@@ -371,7 +380,31 @@
       // outline only
       s(d, opts) {
         line(new Path2D(d));
-        if (opts && opts.start) startDots(d);
+        if ((opts && opts.start) || mode === "now") startDots(d);
+      },
+      mode(m) {
+        mode = m;
+      },
+      // a small "this is what you're drawing" picture in the top corner
+      goal(drawAll) {
+        const x = 632, y = 14, w = 156, h = 117, k = w / 800;
+        ctx.save();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, w, h, 14); else ctx.rect(x, y, w, h);
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#e6b3ff";
+        ctx.stroke();
+        ctx.translate(x, y);
+        ctx.scale(k, k);
+        const saved = mode;
+        baseK = k * 2.2;
+        mode = "soft";
+        drawAll();
+        mode = saved;
+        baseK = 1;
+        ctx.restore();
       },
       // front shape: hide what is behind it, then outline it
       f(d, opts) {
@@ -430,7 +463,7 @@
         }
       },
     };
-    page.draw(p);
+    page.draw(p, step);
     ctx.restore();
   }
 

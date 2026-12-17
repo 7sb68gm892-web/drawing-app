@@ -8,7 +8,7 @@
  */
 (function () {
   "use strict";
-  const { heart, star, rect } = window.SHAPES;
+  const { circle, ellipse, heart, star, rect } = window.SHAPES;
 
   const P_BOWL = "M0,100 L0,0 L35,0 Q65,0 65,27 Q65,54 35,54 L0,54";
   const GLYPHS = {
@@ -38,11 +38,33 @@
     X: { w: 65, d: "M0,0 L65,100 M65,0 L0,100" },
     Y: { w: 70, d: "M0,0 L35,50 L70,0 M35,50 L35,100" },
     Z: { w: 65, d: "M0,0 L65,0 L0,100 L65,100" },
-    // lowercase letters for the name
-    h: { w: 50, d: "M0,0 L0,100 M0,75 C0,45 50,45 50,75 L50,100" },
-    y: { w: 52, d: "M0,50 L27,100 M52,50 L18,145" },
+    // lowercase letters (the middle line is 50; tails go down to about 145)
     a: { w: 48, d: "M45,62 C38,46 2,46 2,75 C2,104 38,104 45,88 M47,50 L47,100" },
+    b: { w: 48, d: "M0,0 L0,100 M2,72 C10,45 48,45 48,75 C48,105 8,105 2,85" },
+    c: { w: 44, d: "M44,58 C34,44 0,46 0,75 C0,104 34,106 44,92" },
+    d: { w: 48, d: "M45,62 C38,46 2,46 2,75 C2,104 38,104 45,88 M47,0 L47,100" },
+    e: { w: 46, d: "M2,76 L46,76 C46,46 2,44 2,75 C2,104 36,106 46,92" },
+    f: { w: 42, d: "M42,8 C34,-4 14,0 14,20 L14,100 M0,52 L36,52" },
+    g: { w: 48, d: "M45,62 C38,46 2,46 2,75 C2,104 38,104 45,88 M47,50 L47,128 C47,150 8,150 2,135" },
+    h: { w: 50, d: "M0,0 L0,100 M0,75 C0,45 50,45 50,75 L50,100" },
+    i: { w: 20, d: "M10,50 L10,100 M10,28 L10,29" },
+    j: { w: 32, d: "M30,50 L30,128 C30,150 2,148 -4,135 M30,28 L30,29" },
+    k: { w: 42, d: "M0,0 L0,100 M40,50 L0,80 M14,70 L42,100" },
+    l: { w: 16, d: "M8,0 L8,100" },
+    m: { w: 68, d: "M0,50 L0,100 M0,72 C0,44 34,44 34,72 L34,100 M34,72 C34,44 68,44 68,72 L68,100" },
     n: { w: 48, d: "M0,50 L0,100 M0,74 C0,44 48,44 48,74 L48,100" },
+    o: { w: 48, d: "M24,50 A23,25 0 1 0 24,100 A23,25 0 1 0 24,50" },
+    p: { w: 48, d: "M0,50 L0,145 M2,72 C10,45 48,45 48,75 C48,105 8,105 2,85" },
+    q: { w: 48, d: "M45,62 C38,46 2,46 2,75 C2,104 38,104 45,88 M47,50 L47,145" },
+    r: { w: 42, d: "M0,50 L0,100 M0,74 C2,50 30,44 42,56" },
+    s: { w: 42, d: "M40,56 C30,44 2,46 4,62 C6,76 42,72 42,88 C42,104 6,106 0,92" },
+    t: { w: 38, d: "M18,10 L18,100 M0,46 L38,46" },
+    u: { w: 46, d: "M0,50 L0,80 C0,105 46,105 46,80 M46,50 L46,100" },
+    v: { w: 48, d: "M0,50 L24,100 L48,50" },
+    w: { w: 68, d: "M0,50 L16,100 L34,62 L52,100 L68,50" },
+    x: { w: 44, d: "M0,50 L44,100 M44,50 L0,100" },
+    y: { w: 52, d: "M0,50 L27,100 M52,50 L18,145" },
+    z: { w: 44, d: "M0,50 L44,50 L0,100 L44,100" },
     // numbers
     1: { w: 40, d: "M6,22 L32,0 L32,100" },
     2: { w: 62, d: "M2,25 C5,-8 60,-8 60,28 C60,55 20,70 0,100 L62,100" },
@@ -73,7 +95,7 @@
           if (!ch) continue;
           const cx = 135 + col * 265;
           p.write(ch, cx, base, cap, GLYPHS);
-          p.emoji(ABC_PICTURES[ch], cx + 92, base - cap / 2, 54);
+          p.emoji(ABC_PICTURES[ch.toUpperCase()], cx + 92, base - cap / 2, 54);
         }
       });
     };
@@ -93,6 +115,19 @@
           p.emoji(emoji, cx + col * 26, 260 + r * 66, n > 5 ? 44 : 52);
         }
       }
+    };
+  }
+
+  // words to trace, each with a picture
+  function wordsPage(rows) {
+    return function (p) {
+      const cap = 110;
+      [175, 370, 565].forEach((base, i) => {
+        const [word, pic] = rows[i];
+        p.lines(base, cap);
+        p.write(word, 350, base, cap, GLYPHS);
+        p.emoji(pic, 640, base - cap / 2, 84);
+      });
     };
   }
 
@@ -155,13 +190,111 @@
     { id: "trace-abc1", label: "A B C", trace: true, draw: abcPage("ABCDEFGHI") },
     { id: "trace-abc2", label: "J K L", trace: true, draw: abcPage("JKLMNOPQR") },
     { id: "trace-abc3", label: "S T U", trace: true, draw: abcPage("STUVWXYZ") },
+    { id: "trace-lower1", label: "a b c", trace: true, draw: abcPage("abcdefghi") },
+    { id: "trace-lower2", label: "j k l", trace: true, draw: abcPage("jklmnopqr") },
+    { id: "trace-lower3", label: "s t u", trace: true, draw: abcPage("stuvwxyz") },
+    { id: "trace-words1", label: "cat dog", trace: true, draw: wordsPage([["cat", "🐱"], ["dog", "🐶"], ["sun", "☀️"]]) },
+    { id: "trace-words2", label: "Mom Dad", trace: true, draw: wordsPage([["Mom", "💕"], ["Dad", "💙"], ["love", "💜"]]) },
     { id: "trace-123", label: "1 2 3", trace: true, draw: numberPage(1, "🍓", 130) },
     { id: "trace-6789", label: "6 7 8", trace: true, draw: numberPage(6, "⭐", 115) },
     { id: "trace-butterfly", label: "✏️🦋", trace: true, draw: picturePage("butterfly") },
     { id: "trace-kitty", label: "✏️🐱", trace: true, draw: picturePage("kitty") },
     { id: "trace-rainbow", label: "✏️🌈", trace: true, draw: picturePage("rainbow") },
+    { id: "trace-unicorn", label: "✏️🦄", trace: true, draw: picturePage("unicorn") },
+    { id: "trace-castle", label: "✏️🏰", trace: true, draw: picturePage("castle") },
+    { id: "trace-crown", label: "✏️👑", trace: true, draw: picturePage("crown") },
+    { id: "trace-ocean", label: "✏️🐠", trace: true, draw: picturePage("ocean") },
+  ];
+
+  // ---------- "How to draw" lessons ----------
+  // Each lesson is a list of steps; each step is the new lines to trace.
+  // Earlier steps stay as pale dots; the last step (🎉) has no guides at all.
+  function lesson(id, label, steps) {
+    return {
+      id, label, steps, trace: true, lesson: true,
+      draw(p, step) {
+        const all = () => steps.forEach((part) => part.forEach((d) => p.s(d)));
+        if (step == null) { // picture on the home screen
+          p.mode("soft");
+          all();
+          return;
+        }
+        p.mode("faint");
+        for (let i = 0; i < Math.min(step, steps.length); i++) steps[i].forEach((d) => p.s(d));
+        if (step < steps.length) {
+          p.mode("now");
+          steps[step].forEach((d) => p.s(d));
+        }
+        p.goal(all);
+      },
+    };
+  }
+  // flip a path (made only of M, L, Q and C) from the left side to the right
+  const flip = (d) => d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (m, x, y) => `${800 - Number(x)},${y}`);
+
+  function petal(cx, cy, r, angle) {
+    const pt = (rad, a) => `${(cx + rad * Math.cos(a)).toFixed(1)},${(cy + rad * Math.sin(a)).toFixed(1)}`;
+    return `M${pt(r, angle - 0.42)} C${pt(r * 3.4, angle - 0.5)} ${pt(r * 3.4, angle + 0.5)} ${pt(r, angle + 0.42)}`;
+  }
+
+  const LESSON_PAGES = [
+    lesson("draw-flower", "🌸", [
+      [circle(400, 205, 50)],
+      [0, 1, 2, 3, 4, 5].map((i) => petal(400, 205, 50, -Math.PI / 2 + (i * Math.PI) / 3)),
+      ["M400,362 C392,420 408,470 400,540"],
+      ["M400,470 C360,410 300,415 285,440 C315,480 365,485 400,470", "M400,420 C440,360 500,365 515,390 C485,430 435,435 400,420"],
+      ["M200,545 L600,545", "M240,545 L230,515 M250,545 L262,512 M550,545 L540,515 M560,545 L572,512"],
+    ]),
+    lesson("draw-kitty", "🐱", [
+      [circle(400, 310, 130)],
+      ["M300,227 L290,130 L361,186", flip("M300,227 L290,130 L361,186")],
+      [circle(350, 290, 18), circle(450, 290, 18)],
+      ["M388,338 L412,338 L400,352 Z", "M400,352 Q390,375 372,368", "M400,352 Q410,375 428,368"],
+      ["M330,345 L250,330", "M330,360 L250,368", flip("M330,345 L250,330"), flip("M330,360 L250,368")],
+    ]),
+    lesson("draw-house", "🏠", [
+      [rect(250, 290, 300, 230)],
+      ["M230,295 L400,150 L570,295 Z"],
+      ["M370,520 L370,425 L430,425 L430,520"],
+      [rect(280, 340, 60, 55), "M310,340 L310,395 M280,367 L340,367", rect(460, 340, 60, 55), "M490,340 L490,395 M460,367 L520,367"],
+      ["M470,210 L470,160 L510,160 L510,244"],
+      [circle(140, 120, 45), "M140,50 L140,30 M140,190 L140,210 M70,120 L50,120 M210,120 L230,120 M90,70 L76,56 M190,70 L204,56 M90,170 L76,184 M190,170 L204,184"],
+    ]),
+    lesson("draw-fish", "🐟", [
+      [ellipse(380, 320, 150, 95)],
+      ["M528,310 L640,240 L620,320 L640,400 L528,330"],
+      [circle(290, 300, 18), circle(286, 302, 6)],
+      ["M240,350 Q260,365 285,355", "M330,250 Q355,320 330,390"],
+      ["M350,230 Q400,160 450,232", "M370,413 Q400,460 440,410"],
+      [circle(190, 230, 14), circle(170, 190, 10), circle(185, 155, 7)],
+    ]),
+    lesson("draw-bunny", "🐰", [
+      [circle(400, 360, 110)],
+      ["M368,256 C335,150 345,80 372,80 C400,80 402,160 392,251", flip("M368,256 C335,150 345,80 372,80 C400,80 402,160 392,251")],
+      ["M376,230 C362,165 365,110 373,108", flip("M376,230 C362,165 365,110 373,108")],
+      [circle(360, 340, 14), circle(440, 340, 14)],
+      [ellipse(400, 382, 14, 10), "M400,392 L400,410", "M400,410 Q385,425 370,415", "M400,410 Q415,425 430,415"],
+      ["M350,395 L280,385", "M350,408 L282,418", flip("M350,395 L280,385"), flip("M350,408 L282,418")],
+    ]),
+    lesson("draw-ladybug", "🐞", [
+      [circle(400, 340, 150)],
+      ["M340,202.5 A60,60 0 1 1 460,202.5"],
+      ["M400,190 L400,490"],
+      [circle(340, 290, 25), circle(460, 290, 25), circle(320, 380, 22), circle(480, 380, 22), circle(360, 450, 18), circle(440, 450, 18)],
+      ["M380,148 Q370,110 345,98", flip("M380,148 Q370,110 345,98"), circle(343, 95, 8), circle(457, 95, 8)],
+      ["M255,300 L212,285", "M251,350 L208,355", "M266,405 L226,425", flip("M255,300 L212,285"), flip("M251,350 L208,355"), flip("M266,405 L226,425")],
+    ]),
+    lesson("draw-butterfly", "🦋", [
+      [ellipse(400, 330, 18, 100)],
+      [circle(400, 208, 24)],
+      ["M392,290 C320,150 180,170 210,270 C230,320 330,320 392,310", flip("M392,290 C320,150 180,170 210,270 C230,320 330,320 392,310")],
+      ["M392,330 C320,330 250,390 280,440 C310,480 370,430 395,370", flip("M392,330 C320,330 250,390 280,440 C310,480 370,430 395,370")],
+      [circle(270, 250, 22), circle(530, 250, 22), circle(320, 410, 15), circle(480, 410, 15)],
+      ["M392,188 Q375,148 355,136", flip("M392,188 Q375,148 355,136"), circle(352, 133, 7), circle(448, 133, 7)],
+    ]),
   ];
 
   window.TRACE_PAGES = TRACE_PAGES;
+  window.LESSON_PAGES = LESSON_PAGES;
   window.GLYPHS = GLYPHS;
 })();

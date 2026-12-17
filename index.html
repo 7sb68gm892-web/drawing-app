@@ -6,9 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Sparkle Studio">
+<meta name="apple-mobile-web-app-title" content="Rhyan's Studio">
 <meta name="theme-color" content="#ff8cc6">
-<title>Sparkle Studio</title>
+<title>Rhyan's Studio</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -18,7 +18,7 @@
 
 <!-- Home screen: pick a page -->
 <section id="menu" class="screen">
-  <h1 class="title">✨ Sparkle Studio ✨</h1>
+  <h1 class="title">✨ Rhyan's Studio ✨</h1>
   <div id="tiles" class="tiles"></div>
 </section>
 
@@ -39,6 +39,11 @@
   </nav>
 
   <main class="stage-wrap" id="stageWrap">
+    <div class="lesson-nav hidden" id="lessonNav">
+      <button class="btn" id="stepBack" aria-label="Back a step">⬅️</button>
+      <div class="steps" id="stepDots"></div>
+      <button class="btn" id="stepNext" aria-label="Next step">➡️</button>
+    </div>
     <div class="stage" id="stage">
       <canvas id="drawCanvas"></canvas>
       <canvas id="lineCanvas"></canvas>
@@ -46,6 +51,7 @@
   </main>
 
   <aside class="bar palette" id="palette">
+    <canvas class="preview" id="preview" width="240" height="112" aria-label="Brush preview"></canvas>
     <div class="sizes" id="sizes">
       <button class="size" data-size="0" aria-label="Small"><span></span></button>
       <button class="size" data-size="1" aria-label="Medium"><span></span></button>

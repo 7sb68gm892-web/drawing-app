@@ -1,4 +1,5 @@
 :root {
+  --sw: clamp(32px, calc((100vh - 210px) / 11 - 6px), 52px);
   --pink: #ff8cc6;
   --purple: #b77dff;
   --btn: 68px;
@@ -142,6 +143,7 @@ button {
 
 .stage-wrap {
   flex: 1;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -193,17 +195,54 @@ button {
 /* colors */
 .colors {
   display: grid;
-  grid-template-columns: repeat(2, 54px);
-  gap: 8px;
+  grid-template-columns: repeat(2, var(--sw));
+  gap: 6px;
 }
 .color {
-  width: 54px;
-  height: 54px;
+  width: var(--sw);
+  height: var(--sw);
+  background-size: cover;
   border-radius: 50%;
   box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .15), 0 2px 4px rgba(0, 0, 0, .2);
   border: 3px solid #fff;
   transition: transform .1s;
 }
+.color.glittery { animation: shimmer 1.6s ease-in-out infinite; }
+.color.glittery:nth-child(odd) { animation-delay: .5s; }
+@keyframes shimmer { 50% { filter: brightness(1.18) saturate(1.25); } }
+.color.dim { opacity: .35; }
+
+.preview {
+  width: 120px;
+  height: 56px;
+  flex: none;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 0 0 3px #f0c9ff;
+}
+
+.lesson-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.lesson-nav .btn { width: 58px; height: 58px; font-size: 32px; }
+.lesson-nav .btn.off { visibility: hidden; }
+.steps { display: flex; gap: 8px; }
+.steps button {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 22px;
+  font-weight: 800;
+  color: #9a5bd6;
+  box-shadow: 0 3px 0 #e6c4f5;
+}
+.steps button.on { background: #b44dff; color: #fff; transform: scale(1.12); }
+.steps button.done { background: #ecd9ff; }
+
 .color.on {
   transform: scale(1.12);
   box-shadow: 0 0 0 4px #ff6fb8, inset 0 -5px 0 rgba(0, 0, 0, .15);
@@ -216,21 +255,18 @@ button {
   .tools, .palette { width: auto; }
   .palette { gap: 14px; }
   .sizes { padding-bottom: 0; }
-  .colors { grid-template-columns: repeat(8, 54px); }
+  .colors { grid-template-columns: repeat(11, 46px); }
+  .color { width: 46px; height: 46px; }
 }
 
 /* Short screens (landscape iPad mini etc.): squeeze buttons a little */
 @media (orientation: landscape) and (max-height: 760px) {
   :root { --btn: 60px; }
   .btn { font-size: 32px; }
-  .colors { grid-template-columns: repeat(2, 48px); gap: 6px; }
-  .color { width: 48px; height: 48px; }
 }
 @media (orientation: landscape) and (max-height: 640px) {
   :root { --btn: 50px; }
   .btn { font-size: 26px; border-radius: 14px; }
-  .colors { gap: 4px; }
-  .color { width: 42px; height: 42px; }
 }
 
 /* ---------- Overlays ---------- */

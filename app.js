@@ -7,11 +7,19 @@
   const H = 1200;
   const MAX_UNDO = 10;
 
+  // two columns; lots of purples because purple is Rhyan's favourite
   const COLORS = [
-    "#ff3b5c", "#ff9f1c", "#ffe14d", "#ffc300",
-    "#4cd964", "#2ed3b7", "#7fd8ff", "#3b8bff",
-    "#a259ff", "#d4b3ff", "#ff4fa3", "#ffb3d9",
-    "#ffd1b3", "#a0522d", "#ffffff", "#222222",
+    "#ff3b5c", "#ff9f1c",
+    "#ffe14d", "#ffc300",
+    "#4cd964", "#2ed3b7",
+    "#7fd8ff", "#3b8bff",
+    "#ff4fa3", "#ffb3d9",
+    "#e040fb", "#f3a6ff", // magenta, orchid
+    "#a259ff", "#d4b3ff", // purple, lavender
+    "#7b2ff7", "#b98cff", // violet, light violet
+    "#4b1c80", "#c77dff", // grape, amethyst
+    "#ffd1b3", "#a0522d",
+    "#ffffff", "#222222",
   ];
 
   const STICKERS = [
@@ -35,7 +43,8 @@
     page: null, // null = blank page, otherwise a coloring page
     pageId: "blank",
     tool: "pen",
-    color: "#ff4fa3",
+    color: "#a259ff",
+    step: 0, // which step of a "how to draw" lesson
     size: 1,
     sticker: "🦄",
   };
@@ -113,7 +122,7 @@
   }
 
   // ---------- home screen ----------
-  const ALL_PAGES = () => window.COLORING_PAGES.concat(window.TRACE_PAGES);
+  const ALL_PAGES = () => window.COLORING_PAGES.concat(window.TRACE_PAGES, window.LESSON_PAGES);
 
   function buildMenu() {
     const tiles = $("tiles");
@@ -121,6 +130,7 @@
     const sections = [
       ["🎨 Color", [{ id: "blank", label: "🖍️ 📄", page: null }].concat(
         window.COLORING_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg })))],
+      ["🖍️ How to draw", window.LESSON_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg }))],
       ["✏️ Trace", window.TRACE_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg }))],
     ];
     for (const [heading, entries] of sections) {
@@ -169,13 +179,13 @@
     state.page = ALL_PAGES().find((p) => p.id === id) || null;
     undoStack.length = 0;
 
-    lctx.clearRect(0, 0, W, H);
-    lineData = null;
-    if (state.page) {
-      window.renderPage(lctx, state.page, W, H);
-      // outlines are walls for the paint bucket (not the dots on tracing pages)
-      if (!state.page.trace) lineData = lctx.getImageData(0, 0, W, H).data;
+    state.step = 0;
+    if (state.page && state.page.lesson) {
+      const saved = Number(localStorage.getItem("step-" + id));
+      state.step = saved >= 0 && saved <= state.page.steps.length ? saved : 0;
     }
+    renderLines();
+    updateLessonNav();
     dctx.clearRect(0, 0, W, H);
     store.get(id).then(blobToImage).then((img) => {
       if (img && state.pageId === id) dctx.drawImage(img, 0, 0, W, H);
@@ -188,11 +198,54 @@
     fitStage();
   }
 
+  function renderLines() {
+    lctx.clearRect(0, 0, W, H);
+    lineData = null;
+    if (!state.page) return;
+    window.renderPage(lctx, state.page, W, H, state.page.lesson ? state.step : undefined);
+    // outlines are walls for the paint bucket (not the dots on tracing pages)
+    if (!state.page.trace) lineData = lctx.getImageData(0, 0, W, H).data;
+  }
+
+  // ---------- "how to draw" lessons: one new part at a time ----------
+  const lessonNav = $("lessonNav");
+  function updateLessonNav() {
+    const lesson = state.page && state.page.lesson;
+    lessonNav.classList.toggle("hidden", !lesson);
+    if (!lesson) return;
+    const n = state.page.steps.length;
+    const dots = $("stepDots");
+    dots.innerHTML = "";
+    for (let i = 0; i <= n; i++) {
+      const b = document.createElement("button");
+      b.textContent = i < n ? String(i + 1) : "🎉";
+      if (i === state.step) b.className = "on";
+      else if (i < state.step) b.className = "done";
+      b.addEventListener("click", () => goStep(i));
+      dots.append(b);
+    }
+    $("stepBack").classList.toggle("off", state.step === 0);
+    $("stepNext").classList.toggle("off", state.step === n);
+  }
+  function goStep(i) {
+    const n = state.page.steps.length;
+    state.step = Math.max(0, Math.min(n, i));
+    localStorage.setItem("step-" + state.pageId, String(state.step));
+    renderLines();
+    updateLessonNav();
+    if (state.step === n) {
+      const r = stage.getBoundingClientRect();
+      burst({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }, ["🎉", "💜", "⭐", "✨"]);
+    }
+  }
+  $("stepBack").addEventListener("click", () => goStep(state.step - 1));
+  $("stepNext").addEventListener("click", () => goStep(state.step + 1));
+
   function fitStage() {
     if (studio.classList.contains("hidden")) return;
     const r = stageWrap.getBoundingClientRect();
     const availW = r.width - 20;
-    const availH = r.height - 20;
+    const availH = r.height - 20 - (lessonNav.classList.contains("hidden") ? 0 : lessonNav.offsetHeight + 8);
     let w = Math.min(availW, (availH * W) / H);
     w = Math.max(100, Math.floor(w));
     stage.style.width = w + "px";
@@ -206,6 +259,7 @@
   function setTool(tool) {
     state.tool = tool;
     toolButtons.forEach((b) => b.classList.toggle("on", b.dataset.tool === tool));
+    updatePreview();
   }
   toolButtons.forEach((b) => {
     b.addEventListener("click", () => {
@@ -235,12 +289,91 @@
       s.style.boxShadow = col === "#ffffff" ? "0 0 0 2px #bbb" : "none";
     });
     if (state.tool === "eraser" || state.tool === "sticker") setTool("pen");
+    else updatePreview();
   }
 
   const sizeButtons = document.querySelectorAll(".size");
   function setSize(i) {
     state.size = i;
     sizeButtons.forEach((b) => b.classList.toggle("on", Number(b.dataset.size) === i));
+    updatePreview();
+  }
+
+  // ---------- preview: show what the brush and colours will look like ----------
+  const preview = $("preview");
+  const pctx = preview.getContext("2d");
+  const glitterSwatches = {};
+  function glitterSwatch(col) {
+    if (!glitterSwatches[col]) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 64;
+      const g = c.getContext("2d");
+      const [r, gg, b] = rgb(col);
+      g.fillStyle = `rgb(${r},${gg},${b})`;
+      g.fillRect(0, 0, 64, 64);
+      for (let y = 6; y < 64; y += 13) glitterOn(g, { x: -4, y }, { x: 68, y: y + 4 }, 16, col);
+      glitterSwatches[col] = c.toDataURL();
+    }
+    return glitterSwatches[col];
+  }
+  function updatePreview() {
+    const tool = state.tool;
+    // colour swatches turn glittery for the glitter brush, and fade for the rainbow brush
+    colorsEl.querySelectorAll(".color").forEach((b) => {
+      const col = b.dataset.color;
+      const glit = tool === "glitter";
+      b.style.backgroundImage = glit ? `url(${glitterSwatch(col)})` : "none";
+      b.classList.toggle("glittery", glit);
+      b.classList.toggle("dim", tool === "rainbow");
+    });
+    // a sample squiggle drawn with the real brush
+    const w = preview.width, h = preview.height;
+    pctx.clearRect(0, 0, w, h);
+    pctx.fillStyle = "#fff";
+    pctx.fillRect(0, 0, w, h);
+    if (tool === "sticker") {
+      pctx.font = `80px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      pctx.textAlign = "center";
+      pctx.textBaseline = "middle";
+      pctx.fillText(state.sticker, w / 2, h / 2 + 4);
+      return;
+    }
+    if (tool === "fill") {
+      pctx.fillStyle = state.color;
+      pctx.beginPath();
+      if (pctx.roundRect) pctx.roundRect(14, 14, w - 28, h - 28, 16); else pctx.rect(14, 14, w - 28, h - 28);
+      pctx.fill();
+      return;
+    }
+    const sizeW = (WIDTHS[tool] || WIDTHS.pen)[state.size] * 0.45;
+    const pts = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40;
+      pts.push({ x: 22 + t * (w - 44), y: h / 2 + Math.sin(t * Math.PI * 2) * (h / 2 - 14 - sizeW / 3) });
+    }
+    pctx.lineCap = "round";
+    pctx.lineJoin = "round";
+    if (tool === "eraser") {
+      pctx.fillStyle = "#e8e8f0";
+      pctx.fillRect(0, 0, w, h);
+      pctx.globalCompositeOperation = "destination-out";
+    }
+    for (let i = 1; i < pts.length; i++) {
+      if (tool === "glitter") {
+        glitterOn(pctx, pts[i - 1], pts[i], sizeW, state.color);
+      } else {
+        pctx.strokeStyle = tool === "rainbow" ? `hsl(${i * 9}, 95%, 60%)` : tool === "eraser" ? "#000" : state.color;
+        pctx.lineWidth = sizeW;
+        pctx.beginPath();
+        pctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        pctx.lineTo(pts[i].x, pts[i].y);
+        pctx.stroke();
+      }
+    }
+    pctx.globalCompositeOperation = "source-over";
+    if (state.color === "#ffffff" && tool !== "eraser" && tool !== "rainbow") {
+      pctx.strokeStyle = "#ddd"; pctx.lineWidth = 2; pctx.strokeRect(1, 1, w - 2, h - 2);
+    }
   }
   sizeButtons.forEach((b) => b.addEventListener("click", () => setSize(Number(b.dataset.size))));
 
@@ -253,6 +386,7 @@
       state.sticker = s;
       $("stickerBtn").textContent = s;
       setTool("sticker");
+      updatePreview();
       closeSheet("stickerSheet");
     });
     stickerGrid.append(b);
@@ -387,7 +521,7 @@
   function dot(pt) {
     prepare();
     if (state.tool === "glitter") {
-      glitter(pt, pt, width(pt));
+      glitterOn(dctx, pt, pt, width(pt), state.color);
     } else {
       dctx.fillStyle = state.tool === "eraser" ? "#000" : strokeColor();
       dctx.beginPath();
@@ -404,7 +538,7 @@
     if (len < 0.5) return;
     prepare();
     if (state.tool === "glitter") {
-      glitter(a.mid, mid, width(mid));
+      glitterOn(dctx, a.mid, mid, width(mid), state.color);
     } else {
       dctx.strokeStyle = state.tool === "eraser" ? "#000" : strokeColor();
       dctx.lineWidth = width(mid);
@@ -425,7 +559,7 @@
     if (Math.hypot(a.last.x - a.mid.x, a.last.y - a.mid.y) > 0.5) {
       prepare();
       if (state.tool === "glitter") {
-        glitter(a.mid, a.last, width(a.last));
+        glitterOn(dctx, a.mid, a.last, width(a.last), state.color);
       } else {
         dctx.strokeStyle = state.tool === "eraser" ? "#000" : strokeColor();
         dctx.lineWidth = width(a.last);
@@ -447,14 +581,15 @@
     }
     return rgbCache[hex];
   }
-  function glitter(from, to, w) {
-    const [r, g, b] = rgb(state.color);
-    dctx.lineWidth = w * 0.75;
-    dctx.strokeStyle = `rgba(${r},${g},${b},0.5)`;
-    dctx.beginPath();
-    dctx.moveTo(from.x, from.y);
-    dctx.lineTo(to.x, to.y);
-    dctx.stroke();
+  function glitterOn(ctx, from, to, w, color) {
+    const [r, g, b] = rgb(color);
+    ctx.lineCap = "round";
+    ctx.lineWidth = w * 0.75;
+    ctx.strokeStyle = `rgba(${r},${g},${b},0.5)`;
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
 
     const len = Math.hypot(to.x - from.x, to.y - from.y);
     const steps = Math.max(1, Math.ceil(len / (w * 0.2)));
@@ -475,26 +610,26 @@
           const m = Math.random() * 0.55; // mix with white for shimmer
           col = `rgb(${Math.round(r + (255 - r) * m)},${Math.round(g + (255 - g) * m)},${Math.round(b + (255 - b) * m)})`;
         }
-        dctx.fillStyle = col;
-        dctx.beginPath();
-        dctx.arc(x, y, 1.5 + Math.random() * w * 0.09, 0, Math.PI * 2);
-        dctx.fill();
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(x, y, 1.5 + Math.random() * w * 0.09, 0, Math.PI * 2);
+        ctx.fill();
       }
-      if (Math.random() < 0.05) twinkle(cx + (Math.random() - 0.5) * w, cy + (Math.random() - 0.5) * w, w * (0.3 + Math.random() * 0.3));
+      if (Math.random() < 0.05) twinkle(ctx, cx + (Math.random() - 0.5) * w, cy + (Math.random() - 0.5) * w, w * (0.3 + Math.random() * 0.3));
     }
   }
-  function twinkle(x, y, R) {
-    dctx.fillStyle = "rgba(255,255,255,0.95)";
-    dctx.beginPath();
+  function twinkle(ctx, x, y, R) {
+    ctx.fillStyle = "rgba(255,255,255,0.95)";
+    ctx.beginPath();
     for (let i = 0; i < 8; i++) {
       const rad = i % 2 ? R * 0.22 : R;
       const a = -Math.PI / 2 + (i * Math.PI) / 4;
       const px = x + rad * Math.cos(a);
       const py = y + rad * Math.sin(a);
-      if (i) dctx.lineTo(px, py); else dctx.moveTo(px, py);
+      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
     }
-    dctx.closePath();
-    dctx.fill();
+    ctx.closePath();
+    ctx.fill();
   }
 
   // ---------- stickers ----------
@@ -626,7 +761,7 @@
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     let file = null;
     try {
-      file = new File([bytes], "sparkle-art.png", { type: "image/png" });
+      file = new File([bytes], "rhyans-art.png", { type: "image/png" });
     } catch (err) { /* older Safari */ }
 
     const fallback = () => {

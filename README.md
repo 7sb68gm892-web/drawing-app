@@ -1,4 +1,4 @@
-# ✨ Sparkle Studio ✨
+# ✨ Rhyan's Studio ✨
 
 A drawing and coloring app for kids that works offline on iPad.
 
