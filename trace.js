@@ -118,6 +118,17 @@
     };
   }
 
+  // a shape with n equal sides, starting at the top
+  function poly(cx, cy, r, n) {
+    let d = "";
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+      d += (i ? "L" : "M") + (cx + r * Math.cos(a)).toFixed(1) + "," + (cy + r * Math.sin(a)).toFixed(1);
+    }
+    return d + "Z";
+  }
+  const S = { start: true };
+
   // words to trace, each with a picture
   function wordsPage(rows) {
     return function (p) {
@@ -185,6 +196,85 @@
         p.s(heart(165, 440, 115), { start: true });
         p.s(star(400, 445, 115), { start: true });
         p.s("M635,330 L725,445 L635,560 L545,445 Z", { start: true }); // diamond
+      },
+    },
+    {
+      id: "trace-shapes2",
+      label: "🥚 ⬡ 🌙",
+      trace: true,
+      draw(p) {
+        p.s("M140,70 A65,95 0 1 0 140,260 A65,95 0 1 0 140,70", S); // oval
+        p.s(rect(300, 105, 200, 115), S); // rectangle
+        p.s(poly(660, 170, 100, 5), S); // pentagon
+        p.s(poly(140, 450, 100, 6), S); // hexagon
+        p.s("M430,355 A95,95 0 0 0 430,545 A120,120 0 0 1 430,355 Z", S); // moon
+        p.s("M555,500 A105,105 0 0 1 765,500 Z", S); // half circle
+      },
+    },
+    {
+      id: "trace-shapetrain",
+      label: "🚂",
+      trace: true,
+      draw(p) {
+        for (let i = 0; i < 5; i++) {
+          const x = 130 + i * 135;
+          p.s(`M${x},42 A45,45 0 1 0 ${x},132 A45,45 0 1 0 ${x},42`, S);
+          p.s(rect(x - 42, 178, 84, 84), S);
+          p.s(`M${x},302 L${x - 50},390 L${x + 50},390 Z`, S);
+          p.s(heart(x, 490, 62), S);
+        }
+      },
+    },
+    {
+      id: "trace-bigsmall",
+      label: "🐜 🐘",
+      trace: true,
+      draw(p) {
+        const sizes = [0.6, 0.85, 1.1, 1.35];
+        const xs = [100, 230, 400, 620];
+        sizes.forEach((k, i) => {
+          const r = 50 * k;
+          p.s(`M${xs[i]},${110 - r} A${r},${r} 0 1 0 ${xs[i]},${110 + r} A${r},${r} 0 1 0 ${xs[i]},${110 - r}`, S);
+          p.s(star(xs[i], 310, 58 * k), S);
+          p.s(heart(xs[i], 500, 72 * k), S);
+        });
+      },
+    },
+    {
+      id: "trace-bigshapes",
+      label: "💗 ⭐",
+      trace: true,
+      draw(p) {
+        p.s(heart(215, 345, 210), S);
+        p.s(star(590, 320, 195), S);
+      },
+    },
+    {
+      id: "trace-shapepictures",
+      label: "🏠 🍦 🚀",
+      trace: true,
+      draw(p) {
+        // house: a square and a triangle
+        p.s(rect(95, 160, 150, 120), S);
+        p.s("M170,60 L75,165 L265,165 Z", S);
+        p.s(rect(150, 210, 40, 70), S);
+        p.emoji("🏠", 330, 80, 44);
+        // ice cream: a circle and a triangle
+        p.s("M630,55 A58,58 0 1 0 630,171 A58,58 0 1 0 630,55", S);
+        p.s("M572,175 L630,290 L688,175 Z", S);
+        p.emoji("🍦", 740, 80, 44);
+        // snowman: circles and a triangle nose
+        p.s("M170,325 A38,38 0 1 0 170,401 A38,38 0 1 0 170,325", S);
+        p.s("M170,405 A60,60 0 1 0 170,525 A60,60 0 1 0 170,405", S);
+        p.s("M158,358 L130,370 L158,374 Z", S);
+        p.emoji("⛄", 330, 360, 44);
+        // rocket: a rectangle, triangles and a circle
+        p.s("M630,315 L585,395 L675,395 Z", S);
+        p.s(rect(590, 400, 80, 135), S);
+        p.s("M630,432 A20,20 0 1 0 630,472 A20,20 0 1 0 630,432", S);
+        p.s("M585,480 L548,540 L585,540 Z", S);
+        p.s("M675,480 L712,540 L675,540 Z", S);
+        p.emoji("🚀", 740, 360, 44);
       },
     },
     { id: "trace-abc1", label: "A B C", trace: true, draw: abcPage("ABCDEFGHI") },
