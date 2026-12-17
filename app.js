@@ -113,25 +113,35 @@
   }
 
   // ---------- home screen ----------
+  const ALL_PAGES = () => window.COLORING_PAGES.concat(window.TRACE_PAGES);
+
   function buildMenu() {
     const tiles = $("tiles");
     tiles.innerHTML = "";
-    const entries = [{ id: "blank", label: "🖍️ 📄", page: null }].concat(
-      window.COLORING_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg }))
-    );
-    for (const entry of entries) {
-      const btn = document.createElement("button");
-      btn.className = "tile" + (entry.page ? "" : " blank");
-      const c = document.createElement("canvas");
-      c.width = 400;
-      c.height = 300;
-      const label = document.createElement("span");
-      label.className = "label";
-      label.textContent = entry.label;
-      btn.append(c, label);
-      btn.addEventListener("click", () => openPage(entry.id));
-      tiles.append(btn);
-      drawThumb(c, entry);
+    const sections = [
+      ["🎨 Color", [{ id: "blank", label: "🖍️ 📄", page: null }].concat(
+        window.COLORING_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg })))],
+      ["✏️ Trace", window.TRACE_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg }))],
+    ];
+    for (const [heading, entries] of sections) {
+      const h = document.createElement("h2");
+      h.className = "section";
+      h.textContent = heading;
+      tiles.append(h);
+      for (const entry of entries) {
+        const btn = document.createElement("button");
+        btn.className = "tile" + (entry.page ? "" : " blank");
+        const c = document.createElement("canvas");
+        c.width = 400;
+        c.height = 300;
+        const label = document.createElement("span");
+        label.className = "label";
+        label.textContent = entry.label;
+        btn.append(c, label);
+        btn.addEventListener("click", () => openPage(entry.id));
+        tiles.append(btn);
+        drawThumb(c, entry);
+      }
     }
   }
 
@@ -156,22 +166,23 @@
   // ---------- opening a page ----------
   function openPage(id) {
     state.pageId = id;
-    state.page = window.COLORING_PAGES.find((p) => p.id === id) || null;
+    state.page = ALL_PAGES().find((p) => p.id === id) || null;
     undoStack.length = 0;
 
     lctx.clearRect(0, 0, W, H);
     lineData = null;
     if (state.page) {
       window.renderPage(lctx, state.page, W, H);
-      lineData = lctx.getImageData(0, 0, W, H).data;
+      // outlines are walls for the paint bucket (not the dots on tracing pages)
+      if (!state.page.trace) lineData = lctx.getImageData(0, 0, W, H).data;
     }
     dctx.clearRect(0, 0, W, H);
     store.get(id).then(blobToImage).then((img) => {
       if (img && state.pageId === id) dctx.drawImage(img, 0, 0, W, H);
     });
 
-    // coloring pages start with the paint bucket, blank pages with the crayon
-    setTool(state.page ? "fill" : "pen");
+    // coloring pages start with the paint bucket; blank and tracing pages with the crayon
+    setTool(state.page && !state.page.trace ? "fill" : "pen");
     menu.classList.add("hidden");
     studio.classList.remove("hidden");
     fitStage();

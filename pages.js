@@ -327,33 +327,114 @@
   ];
 
   // Draw a page's outlines onto a 2D canvas context of any size.
+  // Tracing pages (page.trace) are drawn as grey dotted guides instead.
+  const DOT = 15; // gap between dots on tracing guides
   function renderPage(ctx, page, width, height) {
     const scale = Math.min(width / 800, height / 600);
     ctx.save();
     ctx.translate((width - 800 * scale) / 2, (height - 600 * scale) / 2);
     ctx.scale(scale, scale);
-    ctx.lineWidth = 7;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    ctx.strokeStyle = "#2b2b2b";
+    const trace = !!page.trace;
+
+    function line(path, k) {
+      k = k || 1; // k = how much the drawing is scaled at this moment
+      if (trace) {
+        ctx.strokeStyle = "#a3a7bd";
+        ctx.lineWidth = 8 / k;
+        ctx.setLineDash([0.01, DOT / k]);
+      } else {
+        ctx.strokeStyle = "#2b2b2b";
+        ctx.lineWidth = 7 / k;
+        ctx.setLineDash([]);
+      }
+      ctx.stroke(path);
+      ctx.setLineDash([]);
+    }
+    function startDots(d, k) {
+      k = k || 1;
+      const re = /M\s*(-?[\d.]+)[,\s]+(-?[\d.]+)/g;
+      let m;
+      while ((m = re.exec(d))) {
+        ctx.beginPath();
+        ctx.arc(Number(m[1]), Number(m[2]), 10 / k, 0, Math.PI * 2);
+        ctx.fillStyle = "#38c96b";
+        ctx.fill();
+        ctx.lineWidth = 3 / k;
+        ctx.strokeStyle = "#fff";
+        ctx.stroke();
+      }
+    }
+
     const p = {
-      s(d) {
-        ctx.stroke(new Path2D(d));
+      // outline only
+      s(d, opts) {
+        line(new Path2D(d));
+        if (opts && opts.start) startDots(d);
       },
-      f(d) {
+      // front shape: hide what is behind it, then outline it
+      f(d, opts) {
         const path = new Path2D(d);
         ctx.save();
         ctx.globalCompositeOperation = "destination-out";
         ctx.fillStyle = "#000";
         ctx.fill(path);
         ctx.restore();
-        ctx.stroke(path);
+        line(path);
+        if (opts && opts.start) startDots(d);
+      },
+      // a picture emoji (tracing pages only)
+      emoji(e, x, y, size) {
+        ctx.save();
+        ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(e, x, y);
+        ctx.restore();
+      },
+      // handwriting lines: top line, dashed middle line, baseline
+      lines(baseline, cap, x0, x1) {
+        x0 = x0 == null ? 30 : x0;
+        x1 = x1 == null ? 770 : x1;
+        ctx.save();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#9fc8f5";
+        ctx.beginPath(); ctx.moveTo(x0, baseline - cap); ctx.lineTo(x1, baseline - cap); ctx.stroke();
+        ctx.setLineDash([12, 10]);
+        ctx.beginPath(); ctx.moveTo(x0, baseline - cap / 2); ctx.lineTo(x1, baseline - cap / 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = "#f59fc4";
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(x0, baseline); ctx.lineTo(x1, baseline); ctx.stroke();
+        ctx.restore();
+      },
+      // dotted letters to trace, centred on cx, sitting on the baseline
+      write(text, cx, baseline, cap, glyphs) {
+        const k = cap / 100;
+        const gap = 22;
+        const chars = Array.from(text);
+        const total = chars.reduce((t, ch) => t + (glyphs[ch] ? glyphs[ch].w : 40), 0) + gap * (chars.length - 1);
+        let x = cx - (total * k) / 2;
+        for (const ch of chars) {
+          const g = glyphs[ch];
+          if (g) {
+            ctx.save();
+            ctx.translate(x, baseline - cap);
+            ctx.scale(k, k);
+            line(new Path2D(g.d), k);
+            startDots(g.d, k);
+            ctx.restore();
+          }
+          x += ((g ? g.w : 40) + gap) * k;
+        }
       },
     };
     page.draw(p);
     ctx.restore();
   }
 
+  window.SHAPES = { circle, ellipse, rect, heart, star, sparkle, cloud };
   window.COLORING_PAGES = PAGES;
   window.renderPage = renderPage;
 })();

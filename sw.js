@@ -1,12 +1,13 @@
 // Keeps a copy of the app on the iPad so it works without internet.
 // Change VERSION whenever the app's files change.
-const VERSION = "sparkle-v1";
+const VERSION = "sparkle-v2";
 const FILES = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
   "./pages.js",
+  "./trace.js",
   "./manifest.webmanifest",
   "./icons/icon-180.png",
   "./icons/icon-192.png",

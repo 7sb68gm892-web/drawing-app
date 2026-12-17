@@ -66,6 +66,15 @@ button {
   margin: 0 auto;
 }
 
+.section {
+  grid-column: 1 / -1;
+  margin: 14px 0 -6px;
+  text-align: left;
+  font-size: 34px;
+  color: #fff;
+  text-shadow: 0 2px 0 #c86bd8, 0 4px 10px rgba(160, 60, 200, .3);
+}
+
 .tile {
   position: relative;
   background: #fff;
