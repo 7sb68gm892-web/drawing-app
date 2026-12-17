@@ -347,3 +347,114 @@ button {
   from { transform: translate(-50%, -50%) scale(.4); opacity: 1; }
   to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.1); opacity: 0; }
 }
+
+/* ---------- Games ---------- */
+#games { display: flex; flex-direction: column; }
+.games-bar { padding: 10px 12px 0; flex: none; }
+.game-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 8px 12px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.level-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 26px;
+  justify-content: center;
+  align-content: center;
+  max-width: 1000px;
+}
+.level-btn {
+  background: #fff;
+  border-radius: 28px;
+  box-shadow: 0 6px 0 #e3b2f5, 0 10px 24px rgba(150, 70, 180, .2);
+  padding: 22px;
+  transition: transform .12s;
+}
+.level-btn:active { transform: scale(.94); }
+.minis { display: grid; gap: 8px; }
+.minis i {
+  display: block;
+  width: 44px;
+  height: 56px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #d9a8ff, #a54df0);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .5);
+}
+.level-btn.maze {
+  width: 180px;
+  height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  position: relative;
+}
+.level-btn.maze .who { font-size: 44px; }
+.level-btn.maze .num { font-size: 30px; font-weight: 800; color: #a54df0; }
+.level-btn.maze .star { position: absolute; top: 8px; right: 12px; font-size: 28px; }
+
+.cards { display: grid; gap: 16px; justify-content: center; }
+.card {
+  width: var(--cw);
+  height: calc(var(--cw) * 1.25);
+  perspective: 800px;
+}
+.card .inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform .4s;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+.card.flipped .inner { transform: rotateY(180deg); }
+.card .face {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 5px 0 #d29cf0, 0 8px 18px rgba(130, 50, 170, .25);
+}
+.card .back {
+  background: linear-gradient(135deg, #d9a8ff, #a54df0);
+  font-size: calc(var(--cw) * .35);
+  border: 5px solid #fff;
+}
+.card .front {
+  background: #fff;
+  transform: rotateY(180deg);
+  font-size: calc(var(--cw) * .55);
+  border: 5px solid #e9c8ff;
+}
+.card.matched .front { border-color: #ffd34d; animation: pop .3s ease-out; }
+
+canvas.maze { display: block; touch-action: none; }
+
+.win {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  background: rgba(255, 240, 252, .82);
+  border-radius: 30px;
+  animation: pop .25s ease-out;
+  z-index: 4;
+}
+.win-big { font-size: 90px; }
+.win-row { display: flex; gap: 30px; }
+.win-row .btn { width: 100px; height: 100px; font-size: 56px; border-radius: 28px; }

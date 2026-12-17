@@ -1,0 +1,465 @@
+/*
+ * Games: memory match and mazes.
+ * Each game fills the #games screen and has a 🏠 button back to the home screen.
+ */
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const screen = $("games");
+  const area = $("gameArea");
+  const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+
+  function show() {
+    $("menu").classList.add("hidden");
+    screen.classList.remove("hidden");
+  }
+  function goHome() {
+    window.removeEventListener("resize", onResize);
+    resizeHandler = null;
+    area.innerHTML = "";
+    screen.classList.add("hidden");
+    $("menu").classList.remove("hidden");
+  }
+  $("gamesHome").addEventListener("click", goHome);
+
+  let resizeHandler = null;
+  function onResize() { if (resizeHandler) resizeHandler(); }
+
+  const shuffle = (a) => {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+
+  // ---------- little sounds (made by the iPad, no files or internet) ----------
+  let audio = null;
+  function chime(notes, length) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === "suspended") audio.resume();
+      notes.forEach((freq, i) => {
+        const t = audio.currentTime + i * (length || 0.12);
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.18, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(t);
+        osc.stop(t + 0.5);
+      });
+    } catch (e) { /* no sound, no problem */ }
+  }
+  const happySound = () => chime([784, 988, 1175]);
+  const winSound = () => chime([523, 659, 784, 1047, 1319], 0.13);
+
+  // sparkles flying out from a point on the screen
+  function burst(x, y, emojis, count) {
+    for (let i = 0; i < (count || 8); i++) {
+      const s = document.createElement("span");
+      s.className = "burst";
+      s.textContent = emojis[i % emojis.length];
+      const a = (i / (count || 8)) * Math.PI * 2 + Math.random() * 0.5;
+      const d = 60 + Math.random() * 50;
+      s.style.left = x + "px";
+      s.style.top = y + "px";
+      s.style.position = "fixed";
+      s.style.setProperty("--dx", Math.cos(a) * d + "px");
+      s.style.setProperty("--dy", Math.sin(a) * d + "px");
+      document.body.append(s);
+      setTimeout(() => s.remove(), 750);
+    }
+  }
+
+  // the "you did it!" message with buttons
+  function celebrate(buttons) {
+    winSound();
+    const r = area.getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height / 2, ["🎉", "⭐", "💜", "✨", "🌈"], 14);
+    const box = document.createElement("div");
+    box.className = "win";
+    const big = document.createElement("div");
+    big.className = "win-big";
+    big.textContent = "🎉 🌟 🎉";
+    const row = document.createElement("div");
+    row.className = "win-row";
+    for (const [emoji, label, fn] of buttons) {
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = emoji;
+      b.setAttribute("aria-label", label);
+      b.addEventListener("click", fn);
+      row.append(b);
+    }
+    box.append(big, row);
+    setTimeout(() => area.append(box), 500);
+  }
+
+  // =====================================================================
+  // Memory match
+  // =====================================================================
+  const CARD_PICTURES = ["🦄", "🦋", "🧜‍♀️", "🧚‍♀️", "👑", "🌈", "🐱", "🐶", "🍓", "🧁", "⭐", "💖", "🐰", "🦕", "🌸", "🐠"];
+  const MEMORY_LEVELS = [
+    { cards: 6, cols: 3, colsTall: 2 },
+    { cards: 8, cols: 4, colsTall: 2 },
+    { cards: 12, cols: 4, colsTall: 3 },
+  ];
+
+  function memoryMenu() {
+    show();
+    area.innerHTML = "";
+    resizeHandler = null;
+    const wrap = document.createElement("div");
+    wrap.className = "level-pick";
+    MEMORY_LEVELS.forEach((lvl, i) => {
+      const b = document.createElement("button");
+      b.className = "level-btn mem";
+      const minis = document.createElement("div");
+      minis.className = "minis";
+      minis.style.gridTemplateColumns = `repeat(${lvl.cols}, 1fr)`;
+      for (let k = 0; k < lvl.cards; k++) minis.append(document.createElement("i"));
+      b.append(minis);
+      b.addEventListener("click", () => memoryGame(i));
+      wrap.append(b);
+    });
+    area.append(wrap);
+  }
+
+  function memoryGame(levelIndex) {
+    const lvl = MEMORY_LEVELS[levelIndex];
+    area.innerHTML = "";
+    const pics = shuffle(CARD_PICTURES.slice()).slice(0, lvl.cards / 2);
+    const deck = shuffle(pics.concat(pics));
+    const grid = document.createElement("div");
+    grid.className = "cards";
+    area.append(grid);
+
+    let open = []; // cards turned over but not matched yet
+    let matched = 0;
+    let busy = false;
+
+    deck.forEach((pic) => {
+      const card = document.createElement("button");
+      card.className = "card";
+      card.innerHTML = '<div class="inner"><div class="face back">✨</div><div class="face front"></div></div>';
+      card.querySelector(".front").textContent = pic;
+      card.dataset.pic = pic;
+      card.addEventListener("click", () => {
+        if (busy || card.classList.contains("flipped")) return;
+        card.classList.add("flipped");
+        open.push(card);
+        if (open.length < 2) return;
+        const [a, b] = open;
+        open = [];
+        if (a.dataset.pic === b.dataset.pic) {
+          a.classList.add("matched");
+          b.classList.add("matched");
+          matched += 2;
+          happySound();
+          for (const c of [a, b]) {
+            const r = c.getBoundingClientRect();
+            burst(r.left + r.width / 2, r.top + r.height / 2, ["✨", "💜", "⭐"], 6);
+          }
+          if (matched === deck.length) {
+            const next = Math.min(levelIndex + 1, MEMORY_LEVELS.length - 1);
+            celebrate([
+              ["🔁", "Play again", () => memoryGame(levelIndex)],
+              ["➡️", "Bigger game", () => memoryGame(next)],
+              ["🃏", "Choose a game", memoryMenu],
+            ]);
+          }
+        } else {
+          busy = true;
+          setTimeout(() => {
+            a.classList.remove("flipped");
+            b.classList.remove("flipped");
+            busy = false;
+          }, 1000);
+        }
+      });
+      grid.append(card);
+    });
+
+    function layout() {
+      const r = area.getBoundingClientRect();
+      const tall = r.height > r.width;
+      const cols = tall ? lvl.colsTall : lvl.cols;
+      const rows = Math.ceil(lvl.cards / cols);
+      const gap = 16;
+      const cw = Math.min((r.width - gap * (cols + 1)) / cols, ((r.height - gap * (rows + 1)) / rows) * 0.8, 220);
+      grid.style.gridTemplateColumns = `repeat(${cols}, ${cw}px)`;
+      grid.style.setProperty("--cw", cw + "px");
+    }
+    resizeHandler = layout;
+    window.addEventListener("resize", onResize);
+    layout();
+  }
+
+  // =====================================================================
+  // Mazes
+  // =====================================================================
+  const MAZES = [
+    { cols: 3, rows: 3, who: "🦄", goal: "🌈" },
+    { cols: 4, rows: 3, who: "🧜‍♀️", goal: "🐚" },
+    { cols: 4, rows: 4, who: "🧚‍♀️", goal: "🌸" },
+    { cols: 5, rows: 4, who: "🐰", goal: "🥕" },
+    { cols: 6, rows: 4, who: "🐝", goal: "🌻" },
+    { cols: 6, rows: 5, who: "🐶", goal: "🦴" },
+    { cols: 7, rows: 5, who: "👸", goal: "🏰" },
+    { cols: 8, rows: 6, who: "🦄", goal: "👑" },
+  ];
+  const done = () => JSON.parse(localStorage.getItem("mazes-done") || "[]");
+
+  function mazeMenu() {
+    show();
+    area.innerHTML = "";
+    resizeHandler = null;
+    const wrap = document.createElement("div");
+    wrap.className = "level-pick mazes";
+    const finished = done();
+    MAZES.forEach((m, i) => {
+      const b = document.createElement("button");
+      b.className = "level-btn maze";
+      b.innerHTML = `<span class="who"></span><span class="num">${i + 1}</span><span class="star">${finished.includes(i) ? "⭐" : ""}</span>`;
+      b.querySelector(".who").textContent = m.who + " " + m.goal;
+      b.addEventListener("click", () => mazeGame(i));
+      wrap.append(b);
+    });
+    area.append(wrap);
+  }
+
+  // Make a maze: every cell starts boxed in, then walls are knocked down
+  // along a random walk so there is exactly one way between any two cells.
+  function makeMaze(cols, rows) {
+    const right = [], down = [], seen = [];
+    for (let y = 0; y < rows; y++) {
+      right.push(new Array(cols).fill(true));
+      down.push(new Array(cols).fill(true));
+      seen.push(new Array(cols).fill(false));
+    }
+    const stack = [[0, 0]];
+    seen[0][0] = true;
+    while (stack.length) {
+      const [x, y] = stack[stack.length - 1];
+      const next = shuffle([[1, 0], [-1, 0], [0, 1], [0, -1]])
+        .map(([dx, dy]) => [x + dx, y + dy])
+        .find(([nx, ny]) => nx >= 0 && ny >= 0 && nx < cols && ny < rows && !seen[ny][nx]);
+      if (!next) { stack.pop(); continue; }
+      const [nx, ny] = next;
+      if (nx > x) right[y][x] = false;
+      if (nx < x) right[y][nx] = false;
+      if (ny > y) down[y][x] = false;
+      if (ny < y) down[ny][x] = false;
+      seen[ny][nx] = true;
+      stack.push(next);
+    }
+    // can you walk from (x, y) to the cell next to it?
+    const open = (x, y, nx, ny) => {
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) return false;
+      if (Math.abs(nx - x) + Math.abs(ny - y) !== 1) return false;
+      if (nx > x) return !right[y][x];
+      if (nx < x) return !right[y][nx];
+      if (ny > y) return !down[y][x];
+      return !down[ny][x];
+    };
+    return { cols, rows, right, down, open };
+  }
+
+  function mazeGame(index) {
+    const m = MAZES[index];
+    area.innerHTML = "";
+    const maze = makeMaze(m.cols, m.rows);
+    const canvas = document.createElement("canvas");
+    canvas.className = "maze";
+    canvas.maze = maze; // handy for testing
+    area.append(canvas);
+    const ctx = canvas.getContext("2d");
+    let path = [[0, 0]]; // cells walked through, start to where she is now
+    let won = false;
+    let geo = null;
+
+    function layout() {
+      const r = area.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(r.width * dpr);
+      canvas.height = Math.floor(r.height * dpr);
+      canvas.style.width = r.width + "px";
+      canvas.style.height = r.height + "px";
+      const pad = 24;
+      const cell = Math.floor(Math.min((r.width - pad * 2) / m.cols, (r.height - pad * 2) / m.rows));
+      geo = {
+        dpr,
+        cell,
+        ox: Math.floor((r.width - cell * m.cols) / 2),
+        oy: Math.floor((r.height - cell * m.rows) / 2),
+      };
+      draw();
+    }
+
+    function centre(x, y) {
+      return [geo.ox + (x + 0.5) * geo.cell, geo.oy + (y + 0.5) * geo.cell];
+    }
+
+    function draw() {
+      const { dpr, cell, ox, oy } = geo;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // floor
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(ox - 8, oy - 8, cell * m.cols + 16, cell * m.rows + 16, 22);
+      else ctx.rect(ox - 8, oy - 8, cell * m.cols + 16, cell * m.rows + 16);
+      ctx.fill();
+      // goal glow
+      const [gx, gy] = centre(m.cols - 1, m.rows - 1);
+      ctx.fillStyle = "#fff3b0";
+      ctx.beginPath();
+      ctx.arc(gx, gy, cell * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      // rainbow trail
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = cell * 0.3;
+      for (let i = 1; i < path.length; i++) {
+        const [ax, ay] = centre(...path[i - 1]);
+        const [bx, by] = centre(...path[i]);
+        ctx.strokeStyle = `hsl(${(i * 28) % 360}, 90%, 70%)`;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+      }
+      // walls
+      ctx.strokeStyle = "#a54df0";
+      ctx.lineWidth = Math.max(5, cell * 0.1);
+      ctx.beginPath();
+      ctx.rect(ox, oy, cell * m.cols, cell * m.rows);
+      for (let y = 0; y < m.rows; y++) {
+        for (let x = 0; x < m.cols; x++) {
+          const px = ox + x * cell, py = oy + y * cell;
+          if (x < m.cols - 1 && maze.right[y][x]) { ctx.moveTo(px + cell, py); ctx.lineTo(px + cell, py + cell); }
+          if (y < m.rows - 1 && maze.down[y][x]) { ctx.moveTo(px, py + cell); ctx.lineTo(px + cell, py + cell); }
+        }
+      }
+      ctx.stroke();
+      // goal and character
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `${Math.floor(cell * 0.6)}px ${EMOJI_FONT}`;
+      ctx.fillText(m.goal, gx, gy + cell * 0.03);
+      const [cx, cy] = centre(...path[path.length - 1]);
+      ctx.font = `${Math.floor(cell * 0.66)}px ${EMOJI_FONT}`;
+      ctx.fillText(m.who, cx, cy + cell * 0.03);
+    }
+
+    // walk one cell at a time towards the finger, never through a wall
+    function moveTowards(tx, ty) {
+      for (let steps = 0; steps < 4; steps++) {
+        const [x, y] = path[path.length - 1];
+        if (x === tx && y === ty) return;
+        const dx = Math.sign(tx - x), dy = Math.sign(ty - y);
+        const tries = Math.abs(tx - x) >= Math.abs(ty - y) ? [[dx, 0], [0, dy]] : [[0, dy], [dx, 0]];
+        const step = tries.find(([sx, sy]) => (sx || sy) && maze.open(x, y, x + sx, y + sy));
+        if (!step) return;
+        const nx = x + step[0], ny = y + step[1];
+        const prev = path[path.length - 2];
+        if (prev && prev[0] === nx && prev[1] === ny) path.pop(); // going back rubs out the trail
+        else path.push([nx, ny]);
+      }
+    }
+
+    function onPointer(e) {
+      if (won || !geo) return;
+      if (e.type === "pointermove" && e.buttons === 0 && e.pointerType === "mouse") return;
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      const tx = Math.floor((e.clientX - r.left - geo.ox) / geo.cell);
+      const ty = Math.floor((e.clientY - r.top - geo.oy) / geo.cell);
+      if (tx < 0 || ty < 0 || tx >= m.cols || ty >= m.rows) return;
+      const before = path.length;
+      moveTowards(tx, ty);
+      if (path.length !== before) draw();
+      const [x, y] = path[path.length - 1];
+      if (x === m.cols - 1 && y === m.rows - 1) {
+        won = true;
+        const list = done();
+        if (!list.includes(index)) localStorage.setItem("mazes-done", JSON.stringify(list.concat(index)));
+        const next = (index + 1) % MAZES.length;
+        celebrate([
+          ["🔁", "New maze", () => mazeGame(index)],
+          ["➡️", "Next maze", () => mazeGame(next)],
+          ["🌀", "Choose a maze", mazeMenu],
+        ]);
+      }
+    }
+    canvas.addEventListener("pointerdown", (e) => {
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      onPointer(e);
+    });
+    canvas.addEventListener("pointermove", onPointer);
+
+    resizeHandler = layout;
+    window.addEventListener("resize", onResize);
+    layout();
+  }
+
+  // ---------- home screen tiles ----------
+  window.GAMES = [
+    {
+      id: "game-memory",
+      label: "🃏 🦄",
+      open: memoryMenu,
+      thumb(ctx, w, h) {
+        const pics = ["🦄", null, "🧚‍♀️", null, null, "🦄"];
+        const cw = w / 3.6, ch = h / 2.6;
+        pics.forEach((pic, i) => {
+          const x = (w - cw * 3 - 24) / 2 + (i % 3) * (cw + 12);
+          const y = (h - ch * 2 - 12) / 2 + Math.floor(i / 3) * (ch + 12);
+          ctx.fillStyle = pic ? "#fff" : "#c38bff";
+          ctx.strokeStyle = "#a54df0";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(x, y, cw, ch, 14); else ctx.rect(x, y, cw, ch);
+          ctx.fill();
+          ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = `${Math.floor(cw * 0.6)}px ${EMOJI_FONT}`;
+          ctx.fillText(pic || "✨", x + cw / 2, y + ch / 2 + 3);
+        });
+      },
+    },
+    {
+      id: "game-maze",
+      label: "🌀 🦄",
+      open: mazeMenu,
+      thumb(ctx, w, h) {
+        const cols = 5, rows = 4;
+        const cell = Math.min((w - 40) / cols, (h - 40) / rows);
+        const ox = (w - cell * cols) / 2, oy = (h - cell * rows) / 2;
+        const maze = makeMaze(cols, rows);
+        ctx.strokeStyle = "#a54df0";
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.rect(ox, oy, cell * cols, cell * rows);
+        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+          const px = ox + x * cell, py = oy + y * cell;
+          if (x < cols - 1 && maze.right[y][x]) { ctx.moveTo(px + cell, py); ctx.lineTo(px + cell, py + cell); }
+          if (y < rows - 1 && maze.down[y][x]) { ctx.moveTo(px, py + cell); ctx.lineTo(px + cell, py + cell); }
+        }
+        ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = `${Math.floor(cell * 0.6)}px ${EMOJI_FONT}`;
+        ctx.fillText("🦄", ox + cell / 2, oy + cell / 2 + 2);
+        ctx.fillText("🌈", ox + cell * (cols - 0.5), oy + cell * (rows - 0.5) + 2);
+      },
+    },
+  ];
+})();

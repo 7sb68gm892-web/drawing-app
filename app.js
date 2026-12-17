@@ -130,6 +130,7 @@
     const sections = [
       ["🎨 Color", [{ id: "blank", label: "🖍️ 📄", page: null }].concat(
         window.COLORING_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg })))],
+      ["🎮 Games", window.GAMES.map((g) => ({ id: g.id, label: g.label, game: g }))],
       ["🖍️ How to draw", window.LESSON_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg }))],
       ["✏️ Trace", window.TRACE_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg }))],
     ];
@@ -140,7 +141,7 @@
       tiles.append(h);
       for (const entry of entries) {
         const btn = document.createElement("button");
-        btn.className = "tile" + (entry.page ? "" : " blank");
+        btn.className = "tile" + (entry.page || entry.game ? "" : " blank");
         const c = document.createElement("canvas");
         c.width = 400;
         c.height = 300;
@@ -148,7 +149,7 @@
         label.className = "label";
         label.textContent = entry.label;
         btn.append(c, label);
-        btn.addEventListener("click", () => openPage(entry.id));
+        btn.addEventListener("click", () => (entry.game ? entry.game.open() : openPage(entry.id)));
         tiles.append(btn);
         drawThumb(c, entry);
       }
@@ -159,6 +160,7 @@
     const ctx = c.getContext("2d");
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, c.width, c.height);
+    if (entry.game) return entry.game.thumb(ctx, c.width, c.height);
     store.get(entry.id).then(blobToImage).then((img) => {
       if (img) ctx.drawImage(img, 0, 0, c.width, c.height);
       if (entry.page) window.renderPage(ctx, entry.page, c.width, c.height);
