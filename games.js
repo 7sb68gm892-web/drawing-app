@@ -10,7 +10,9 @@
   const area = $("gameArea");
   const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 
+  function stopAll() { (window.GAME_KIT ? window.GAME_KIT.stopTimers.splice(0) : []).forEach((fn) => fn()); }
   function show() {
+    stopAll();
     $("menu").classList.add("hidden");
     screen.classList.remove("hidden");
   }
@@ -407,6 +409,19 @@
     window.addEventListener("resize", onResize);
     layout();
   }
+
+  // shared with play.js (bubble pop, dress up)
+  window.GAME_KIT = {
+    show, burst, celebrate, chime, area, EMOJI_FONT, shuffle,
+    onResize(fn) { resizeHandler = fn; window.addEventListener("resize", onResize); },
+    stopTimers: [], // functions to call when leaving a game
+  };
+  const _goHome = goHome;
+  $("gamesHome").removeEventListener("click", goHome);
+  $("gamesHome").addEventListener("click", () => {
+    window.GAME_KIT.stopTimers.splice(0).forEach((fn) => fn());
+    _goHome();
+  });
 
   // ---------- home screen tiles ----------
   window.GAMES = [
