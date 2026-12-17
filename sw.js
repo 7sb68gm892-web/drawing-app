@@ -1,6 +1,8 @@
 // Keeps a copy of the app on the iPad so it works without internet.
+// With internet, the newest version is always fetched first, so updates
+// show up right away. Without internet, the saved copy is used.
 // Change VERSION whenever the app's files change.
-const VERSION = "sparkle-v3";
+const VERSION = "rhyan-v4";
 const FILES = [
   "./",
   "./index.html",
@@ -15,7 +17,11 @@ const FILES = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(VERSION)
+      .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -26,26 +32,22 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Use the saved copy first (works offline); quietly fetch a fresh copy for next time.
+// Network first (gives up after 4 seconds, e.g. on a plane), then the saved copy.
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   const key = req.mode === "navigate" ? "./index.html" : req;
   event.respondWith(
-    caches.open(VERSION).then((cache) =>
-      cache.match(key, { ignoreSearch: true }).then((cached) => {
-        const fresh = fetch(req)
-          .then((res) => {
-            if (res && res.ok) cache.put(key, res.clone());
-            return res;
-          })
-          .catch(() => cached);
-        if (cached) {
-          event.waitUntil(fresh.catch(() => {}));
-          return cached;
-        }
-        return fresh;
-      })
-    )
+    caches.open(VERSION).then((cache) => {
+      const network = fetch(req, { cache: "no-cache" }).then((res) => {
+        if (res && res.ok) cache.put(key, res.clone());
+        return res;
+      });
+      const timeout = new Promise((resolve) => setTimeout(resolve, 4000));
+      return Promise.race([network, timeout])
+        .catch(() => null)
+        .then((res) => res || cache.match(key, { ignoreSearch: true }))
+        .then((res) => res || network);
+    })
   );
 });

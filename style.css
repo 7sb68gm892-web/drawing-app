@@ -99,6 +99,8 @@ button {
 }
 .tile.blank .label { font-size: 30px; }
 
+.version { margin: 0 0 24px; font-size: 13px; color: rgba(110, 60, 150, .55); }
+
 /* ---------- Studio ---------- */
 #studio {
   display: flex;

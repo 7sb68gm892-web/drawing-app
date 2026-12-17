@@ -167,6 +167,7 @@
 
   function showMenu() {
     saveNow().then(() => {
+      if (updateReady) return location.reload();
       studio.classList.add("hidden");
       menu.classList.remove("hidden");
       buildMenu();
@@ -793,7 +794,21 @@
   setTool("pen");
   buildMenu();
 
+  // ---------- offline copy and updates ----------
+  // When a newer version arrives, switch to it (straight away on the home
+  // screen, or the next time she goes back to the home screen).
+  let updateReady = false;
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController) return; // very first install: nothing to refresh
+      updateReady = true;
+      if (studio.classList.contains("hidden")) location.reload();
+    });
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+      }).catch(() => {});
+    });
   }
 })();
