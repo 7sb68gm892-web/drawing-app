@@ -204,6 +204,8 @@
     { id: "trace-castle", label: "✏️🏰", trace: true, draw: picturePage("castle") },
     { id: "trace-crown", label: "✏️👑", trace: true, draw: picturePage("crown") },
     { id: "trace-ocean", label: "✏️🐠", trace: true, draw: picturePage("ocean") },
+    { id: "trace-mermaid", label: "✏️🧜‍♀️", trace: true, draw: picturePage("mermaid") },
+    { id: "trace-fairy", label: "✏️🧚‍♀️", trace: true, draw: picturePage("fairy") },
   ];
 
   // ---------- "How to draw" lessons ----------
