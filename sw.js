@@ -2,7 +2,7 @@
 // With internet, the newest version is always fetched first, so updates
 // show up right away. Without internet, the saved copy is used.
 // Change VERSION whenever the app's files change.
-const VERSION = "rhyan-v24";
+const VERSION = "rhyan-v25";
 // Voice recordings never change (a new recording gets a new name), so they
 // are kept in their own store that survives updates.
 const VOICE = "rhyan-voice";

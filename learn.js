@@ -830,11 +830,11 @@
     });
   };
   window.LEARN = [
-    { id: "learn-count", label: "🔢 1 2 3", open: () => learnMenu(COUNT),
+    { id: "learn-count", label: "🔢 Counting", open: () => learnMenu(COUNT),
       thumb: textThumb([["1 2 3", 0.26, 0.3, "#8a3fd6"], ["🦄🦄🦄", 0.24, 0.68]]) },
-    { id: "learn-letters", label: "🔤 A 🍎", open: () => learnMenu(LETTERS),
+    { id: "learn-letters", label: "🔤 Letter sounds", open: () => learnMenu(LETTERS),
       thumb: textThumb([["B b", 0.3, 0.3, "#e0559c"], ["🦋 🐻 🎈", 0.22, 0.7]]) },
-    { id: "learn-patterns", label: "🔁 🔴🔵", open: () => learnMenu(PATTERNS),
+    { id: "learn-patterns", label: "🔁 Patterns", open: () => learnMenu(PATTERNS),
       thumb: textThumb([["🔴🔵🔴🔵❓", 0.17, 0.35], ["🚗🚒🚗🚒❓", 0.17, 0.68]]) },
     { id: "learn-mix", label: "🎨 Mix colors", open: () => learnMenu(MIX),
       thumb(ctx, w, h) {
@@ -849,7 +849,7 @@
         ctx.fillText("+", w * 0.35, h * 0.32);
         ctx.fillText("+", w * 0.65, h * 0.32);
       } },
-    { id: "learn-shapes", label: "🔷 ⭐ ❤️", open: () => learnMenu(SORTER),
+    { id: "learn-shapes", label: "🔷 Shape sorter", open: () => learnMenu(SORTER),
       thumb(ctx, w, h) {
         textThumb([])(ctx, w, h);
         const draw = (kind, x, y, s, fill, stroke, dash) => {

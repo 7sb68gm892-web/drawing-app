@@ -250,7 +250,24 @@
 
   // ---------- little sounds (made by the iPad, no files or internet) ----------
   let audio = null;
+  // 🔊 / 🔇: a grown-up can turn all the sounds off (remembered on this device)
+  const soundOff = () => localStorage.getItem("sound-off") === "1";
+  function showSound() {
+    document.querySelectorAll(".sound-toggle").forEach((b) => {
+      b.textContent = soundOff() ? "🔇" : "🔊";
+      b.classList.toggle("muted", soundOff());
+      b.setAttribute("aria-label", soundOff() ? "Sound is off. Turn sound on" : "Sound is on. Turn sound off");
+    });
+  }
+  document.querySelectorAll(".sound-toggle").forEach((b) => b.addEventListener("click", () => {
+    localStorage.setItem("sound-off", soundOff() ? "0" : "1");
+    if (soundOff()) hush();
+    showSound();
+    if (!soundOff()) chime([660, 880], 0.08);
+  }));
+  showSound();
   function chime(notes, length) {
+    if (soundOff()) return;
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
       if (audio.state === "suspended") audio.resume();
@@ -320,6 +337,19 @@
     let done = false;
     const finish = () => { if (!done && id === sayId) { done = true; if (onEnd) onEnd(); } };
     if (!pieces.length) { finish(); return; }
+    if (soundOff()) {
+      // sound is off: keep the game moving (and the counting badges popping) without a voice
+      let i = 0;
+      const quiet = () => {
+        if (id !== sayId) return;
+        if (i >= pieces.length) { finish(); return; }
+        if (onPiece) onPiece(i);
+        i++;
+        setTimeout(quiet, 350);
+      };
+      quiet();
+      return;
+    }
     voiceBank().then((map) => {
       if (id !== sayId) return;
       const ids = pieces.map((p) => map[speechKey(p)]);
@@ -825,7 +855,7 @@
   window.GAME_KIT = {
     show, burst, celebrate, chime, area, EMOJI_FONT, shuffle,
     startTimer, stopTimer, hideTimer, record, getLevel, setLevel, fmt, loadStats,
-    players, currentPlayer, emojiFor, playerPicker, say, hush, happySound, splitSpeech, speechKey,
+    players, currentPlayer, emojiFor, playerPicker, say, hush, happySound, soundOff, splitSpeech, speechKey,
     onResize(fn) { resizeHandler = fn; window.addEventListener("resize", onResize); },
     stopTimers: [], // functions to call when leaving a game
   };
@@ -840,7 +870,7 @@
   window.GAMES = [
     {
       id: "game-memory",
-      label: "🃏 🦄",
+      label: "🃏 Memory match",
       open: memoryMenu,
       thumb(ctx, w, h) {
         const pics = ["🦄", null, "🧚‍♀️", null, null, "🦄"];
@@ -864,7 +894,7 @@
     },
     {
       id: "game-maze",
-      label: "🌀 🦄",
+      label: "🌀 Mazes",
       open: mazeMenu,
       thumb(ctx, w, h) {
         const cols = 5, rows = 4;

@@ -742,7 +742,7 @@
   window.GAMES.push(
     {
       id: "game-bubbles",
-      label: "🫧",
+      label: "🫧 Bubble pop",
       open: bubbleMenu,
       thumb(ctx, w, h) {
         const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -774,7 +774,7 @@
     },
     {
       id: "game-dressup",
-      label: "👗 🧁 🦄",
+      label: "👗 Dress & decorate",
       open: dressMenu,
       thumb(ctx, w, h) {
         const img = new Image();
@@ -784,7 +784,7 @@
     },
     {
       id: "game-progress",
-      label: "📈 ⏱️",
+      label: "📈 Progress",
       open: progressView,
       thumb(ctx, w, h) {
         const hs = [0.85, 0.7, 0.75, 0.55, 0.5, 0.38, 0.3];

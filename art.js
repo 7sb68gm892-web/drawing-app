@@ -582,6 +582,7 @@
     if (!blob) { if (onEnd) setTimeout(onEnd, 3000); return; }
     const url = URL.createObjectURL(blob);
     const a = new Audio(url);
+    a.muted = window.GAME_KIT.soundOff();
     playing = a;
     const done = () => { URL.revokeObjectURL(url); if (playing === a) playing = null; if (onEnd) onEnd(); };
     a.onended = done;

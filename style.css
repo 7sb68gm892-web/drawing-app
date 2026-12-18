@@ -434,7 +434,7 @@ button {
 
 /* ---------- Games ---------- */
 #games { display: flex; flex-direction: column; }
-.games-bar { padding: 10px 12px 0; flex: none; display: flex; align-items: center; gap: 16px; }
+.games-bar { padding: 10px 12px 0; flex: none; display: flex; align-items: center; gap: 16px; position: relative; z-index: 5; }
 .games-bar .btn { --btn: 64px; }
 .game-timer {
   font-size: 30px;
@@ -1028,3 +1028,8 @@ canvas.maze { display: block; touch-action: none; }
   .own-tip { display: none; }
   .own-stage { width: min(100%, calc((100vh - 90px) * 4 / 3)); }
 }
+/* 🔊 / 🔇 */
+.menu-sound { position: absolute; top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 12px); --btn: 56px; z-index: 2; }
+#menu.in-cat .menu-sound { --btn: 48px; }
+.games-bar .spacer { flex: 1; }
+.sound-toggle.muted { background: #f1e6f7; }

@@ -18,9 +18,10 @@
 
 <!-- Home screen: pick a page -->
 <section id="menu" class="screen">
+  <button class="btn sound-toggle menu-sound" aria-label="Sound on or off">🔊</button>
   <h1 class="title">✨ Rhyan's Studio ✨</h1>
   <div id="tiles" class="tiles"></div>
-  <p class="version"><span id="versionText">version 24</span>
+  <p class="version"><span id="versionText">version 25</span>
     <button class="update-btn" id="updateBtn">🔄 Check for updates</button>
     <span class="update-msg" id="updateMsg"></span></p>
 </section>
@@ -72,6 +73,8 @@
     <button class="btn home" id="gamesHome" aria-label="Home">🏠</button>
     <div class="game-player" id="gamePlayer"></div>
     <div class="game-timer hidden" id="gameTimer">⏱️ 0:00</div>
+    <span class="spacer"></span>
+    <button class="btn sound-toggle" aria-label="Sound on or off">🔊</button>
   </div>
   <div class="game-area" id="gameArea"></div>
 </section>
