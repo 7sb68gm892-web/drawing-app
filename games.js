@@ -239,40 +239,122 @@
       });
     } catch (e) { /* no sound, no problem */ }
   }
-  // ---------- talking, with the voice built into the iPad / Android ----------
+  // ---------- talking ----------
+  // A friendly recorded voice (voice/*.mp3, made with tools/make-voice.py) says
+  // everything the app knows it will say. Anything without a recording uses
+  // the voice built into the device.
+  // Text is spoken in short pieces, split after , . ! and ?
+  const splitSpeech = (text) => (String(text).match(/[^,.!?]+[,.!?]*/g) || []).map((s) => s.trim()).filter(Boolean);
+  const speechKey = (piece) => piece.toLowerCase().replace(/\s+/g, " ").trim();
+  let bank = null;
+  function voiceBank() {
+    if (!bank) bank = fetch("voice/index.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    return bank;
+  }
+  function audioCtx() {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") audio.resume();
+    return audio;
+  }
+  const clips = new Map(); // decoded recordings (the most recent 120)
+  function clip(id) {
+    if (!clips.has(id)) {
+      clips.set(id, fetch("voice/" + id + ".mp3")
+        .then((r) => r.arrayBuffer())
+        .then((buf) => new Promise((resolve, reject) => audioCtx().decodeAudioData(buf, resolve, reject))));
+      if (clips.size > 120) clips.delete(clips.keys().next().value);
+    }
+    return clips.get(id);
+  }
+
   let voice = null;
   function pickVoice() {
     const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
     const en = vs.filter((v) => /^en/i.test(v.lang));
-    voice = en.find((v) => v.localService && /female|samantha|karen|tessa|google us/i.test(v.name)) ||
-      en.find((v) => v.localService) || en[0] || null;
+    voice = en.find((v) => v.localService && /natural|enhanced|premium|samantha|karen|tessa/i.test(v.name)) ||
+      en.find((v) => v.localService && /en.US/i.test(v.lang)) || en.find((v) => v.localService) || en[0] || null;
   }
   if (window.speechSynthesis) {
     pickVoice();
-    speechSynthesis.addEventListener && speechSynthesis.addEventListener("voiceschanged", pickVoice);
+    if (speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged", pickVoice);
   }
+
   let sayId = 0;
-  function say(text, onEnd) {
+  let playingSource = null;
+  // say("Hello!") or say(["One, two,", "three cars!"], onEnd, onPiece)
+  // onPiece(i) is called as each piece starts (for counting along).
+  function say(text, onEnd, onPiece) {
     const id = ++sayId;
+    stopSpeaking();
+    const pieces = [].concat(text).flatMap(splitSpeech);
     let done = false;
     const finish = () => { if (!done && id === sayId) { done = true; if (onEnd) onEnd(); } };
-    try {
-      const s = window.speechSynthesis;
-      if (!s) { setTimeout(finish, 400 + text.length * 60); return; }
-      s.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      if (voice) u.voice = voice;
-      u.lang = voice ? voice.lang : "en-US";
-      u.rate = 0.85;
-      u.pitch = 1.1;
-      u.onend = finish;
-      u.onerror = finish;
-      s.speak(u);
-      // in case the device never says it has finished
-      setTimeout(finish, 2500 + text.length * 110);
-    } catch (e) { setTimeout(finish, 600); }
+    if (!pieces.length) { finish(); return; }
+    voiceBank().then((map) => {
+      if (id !== sayId) return;
+      const ids = pieces.map((p) => map[speechKey(p)]);
+      if (ids.every(Boolean)) playPieces(id, pieces, ids, finish, onPiece);
+      else speakWithDevice(id, pieces, finish, onPiece);
+    });
   }
-  function hush() { sayId++; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
+  function playPieces(id, pieces, ids, finish, onPiece) {
+    ids.forEach((x) => clip(x)); // start loading them all
+    let i = 0;
+    const next = () => {
+      if (id !== sayId) return;
+      if (i >= ids.length) { finish(); return; }
+      const n = i++;
+      clip(ids[n]).then((buf) => {
+        if (id !== sayId) return;
+        const ctx = audioCtx();
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        playingSource = src;
+        let moved = false;
+        const after = () => {
+          if (moved) return;
+          moved = true;
+          setTimeout(next, /,$/.test(pieces[n]) ? 90 : 220);
+        };
+        src.onended = after;
+        setTimeout(after, buf.duration * 1000 + 400); // in case "ended" never comes
+        if (onPiece) onPiece(n);
+        src.start();
+      }).catch(() => speakWithDevice(id, pieces.slice(n), finish, onPiece ? (k) => onPiece(k + n) : null));
+    };
+    next();
+  }
+  function speakWithDevice(id, pieces, finish, onPiece) {
+    (window.voiceMisses = window.voiceMisses || []).push(...pieces); // for checking nothing was missed
+    const s = window.speechSynthesis;
+    let i = 0;
+    const next = () => {
+      if (id !== sayId) return;
+      if (i >= pieces.length) { finish(); return; }
+      const n = i++;
+      if (onPiece) onPiece(n);
+      if (!s) { setTimeout(next, 300 + pieces[n].length * 60); return; }
+      let moved = false;
+      const after = () => { if (!moved) { moved = true; next(); } };
+      try {
+        const u = new SpeechSynthesisUtterance(pieces[n]);
+        if (voice) u.voice = voice;
+        u.lang = voice ? voice.lang : "en-US";
+        u.rate = 0.92;
+        u.onend = after;
+        u.onerror = after;
+        s.speak(u);
+      } catch (e) { /* fall through to the timer */ }
+      setTimeout(after, 2000 + pieces[n].length * 110);
+    };
+    next();
+  }
+  function stopSpeaking() {
+    if (playingSource) { try { playingSource.stop(); } catch (e) { /* already stopped */ } playingSource = null; }
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  function hush() { sayId++; stopSpeaking(); }
 
   const happySound = () => chime([784, 988, 1175]);
   const winSound = () => chime([523, 659, 784, 1047, 1319], 0.13);
@@ -713,7 +795,7 @@
   window.GAME_KIT = {
     show, burst, celebrate, chime, area, EMOJI_FONT, shuffle,
     startTimer, stopTimer, hideTimer, record, getLevel, setLevel, fmt, loadStats,
-    players, currentPlayer, emojiFor, playerPicker, say, hush, happySound,
+    players, currentPlayer, emojiFor, playerPicker, say, hush, happySound, splitSpeech, speechKey,
     onResize(fn) { resizeHandler = fn; window.addEventListener("resize", onResize); },
     stopTimers: [], // functions to call when leaving a game
   };

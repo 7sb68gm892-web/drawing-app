@@ -617,5 +617,11 @@
     setTimeout(() => { if (mine === run) show.remove(); }, 2500);
   }
 
+  // everything said here (tools/make-voice.py records it)
+  window.VOICE_LINES = (window.VOICE_LINES || []).concat([
+    "Put the puzzle together!", "You did it!", "The microphone is not allowed.",
+    "Draw your story in three pictures, then tell it with the microphone!",
+  ]);
+
   window.ART_KIT = { buildGallery, coverThumb };
 })();

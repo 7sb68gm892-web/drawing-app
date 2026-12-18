@@ -537,8 +537,10 @@
     const out = [];
     for (let i = 0; i < 5; i++) {
       const n = from + i;
-      const count = Array.from({ length: n }, (_, k) => k + 1).join(", ");
-      out.push({ text: `${NUMBER_WORDS[n]}. ${count}. ${NUMBER_WORDS[n]} ${n === 1 ? one : many}!`, x: 95 + i * 152, y: 320, w: 140, h: 560 });
+      const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+      // "Three. One, two, three strawberries!"
+      const count = n === 1 ? `One ${one}!` : cap(NUMBER_WORDS.slice(1, n).join(", ")) + `, ${NUMBER_WORDS[n]} ${many}!`;
+      out.push({ text: `${cap(NUMBER_WORDS[n])}. ${count}`, x: 95 + i * 152, y: 320, w: 140, h: 560 });
     }
     return out;
   }

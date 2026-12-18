@@ -76,13 +76,13 @@
     again.addEventListener("click", () => current && K.say(current.speak));
     K.startTimer();
 
-    function right(after, onRight) {
+    function right(after, onRight, onPiece) {
       busy = true;
       K.happySound();
       const r = answers.getBoundingClientRect();
       K.burst(r.left + r.width / 2, r.top + r.height / 2, ["⭐", "✨", "💜"], 8);
       if (onRight) onRight();
-      K.say(after || pick(PRAISE), () => setTimeout(next, 350));
+      K.say(after || pick(PRAISE), () => setTimeout(next, 350), onPiece);
     }
     function next() {
       n++;
@@ -109,7 +109,7 @@
             if (busy) return;
             if (c.right) {
               b.classList.add("right");
-              right(current.after, current.onRight);
+              right(current.after, current.onRight, current.onPiece);
             } else {
               mistakes++;
               b.classList.remove("nope");
@@ -139,7 +139,10 @@
   const COUNT_MAX = [3, 4, 5, 6, 8, 10, 12, 15, 20];
   const NUM_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
     "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
-  const counting = (n) => Array.from({ length: n }, (_, k) => k + 1).join(", ");
+  const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+  // "One, two, three cars!": counting along, with the last number said once
+  const countLine = (n, one, many) => (n === 1 ? `One ${one}!` :
+    cap(NUM_WORDS.slice(1, n).join(", ")) + `, ${NUM_WORDS[n]} ${many}!`);
 
   function thingsBox(count, emoji) {
     const g = el("div", "count-things" + (count > 10 ? " many" : ""));
@@ -177,12 +180,13 @@
             right: v === count,
             wrong: `Let's count again!`,
           })),
-          after: `${counting(count)}. ${NUM_WORDS[count]} ${word(count)}!`,
-          onRight() {
-            show.querySelectorAll(".thing").forEach((t, i) => setTimeout(() => {
-              t.classList.add("counted");
-              t.dataset.n = i + 1;
-            }, i * 420));
+          after: [countLine(count, one, many), pick(PRAISE)],
+          // each thing gets its number as it is said
+          onPiece(i) {
+            const t = show.querySelectorAll(".thing")[i];
+            if (!t) return;
+            t.classList.add("counted");
+            t.dataset.n = i + 1;
           },
         };
       }
@@ -205,8 +209,8 @@
               t.classList.add("counted");
               t.dataset.n = c;
               K.chime([520 + c * 40], 0.05);
-              if (c === target) done(`${NUM_WORDS[target]} ${word(target)}! ${pick(PRAISE)}`);
-              else K.say(String(c));
+              if (c === target) done([`${cap(NUM_WORDS[target])} ${word(target)}!`, pick(PRAISE)]);
+              else K.say(cap(NUM_WORDS[c]) + "!");
             });
           });
           box.append(g);
@@ -232,10 +236,16 @@
     U: [["☂️", "umbrella"], ["🦄", "unicorn"]], V: [["🎻", "violin"], ["🌋", "volcano"]],
     W: [["🐳", "whale"], ["🍉", "watermelon"], ["🐺", "wolf"]], Y: [["🪀", "yo-yo"], ["🧶", "yarn"]], Z: [["🦓", "zebra"]],
   };
+  // letter sounds (the voice recordings turn these into the real sounds)
   const SOUNDS = {
-    A: "ah", B: "buh", C: "kuh", D: "duh", E: "eh", F: "fuh", G: "guh", H: "huh", I: "ih", J: "juh", K: "kuh", L: "luh", M: "mmm",
-    N: "nnn", O: "aw", P: "puh", Q: "kwuh", R: "rrr", S: "sss", T: "tuh", U: "uh", V: "vuh", W: "wuh", Y: "yuh", Z: "zzz",
+    A: "ah", B: "buh", C: "kuh", D: "duh", E: "eh", F: "fff", G: "guh", H: "huh", I: "ih", J: "juh", K: "kuh", L: "lll", M: "mmm",
+    N: "nnn", O: "aw", P: "puh", Q: "kwuh", R: "rrr", S: "sss", T: "tuh", U: "uh", V: "vvv", W: "wuh", Y: "yuh", Z: "zzz",
   };
+  const letterQuestion = (L) => `${L}. ${L} says, ${SOUNDS[L]}. Which one starts with ${L}?`;
+  const startsWith = (L, word) => `${cap(word)}! ${SOUNDS[L]}, ${SOUNDS[L]}, ${cap(word)} starts with ${L}!`;
+  const thatsWord = (w) => `That's ${w}. Try again!`;
+  const whichLetter = (word) => `${cap(word)}. Which letter does ${word} start with?`;
+  const thatsLetter = (x) => `That's ${x}. ${x} says, ${SOUNDS[x]}. Try again!`;
   const SAME_SOUND = { C: "KQ", K: "CQ", Q: "CK" }; // never put these together
   const EASY = "ABCDFHMPST".split("");
   const ALL = Object.keys(WORDS);
@@ -261,21 +271,21 @@
         const others = otherLetters(L, lv.n - 1, ALL).map((x) => pick(WORDS[x]));
         return {
           show: el("div", "big-letter", shown(L) + (lv.lower ? "" : " " + L.toLowerCase())),
-          speak: `${L}. ${L} says ${SOUNDS[L]}. Which one starts with ${L}?`,
+          speak: letterQuestion(L),
           choices: shuffle([[emoji, word, true]].concat(others.map(([e, w]) => [e, w, false]))).map(([e, w, ok]) => ({
-            content: e, right: ok, wrong: `That's ${w}. Try again!`,
+            content: e, right: ok, wrong: thatsWord(w),
           })),
-          after: `${word}! ${SOUNDS[L]}, ${SOUNDS[L]}, ${word} starts with ${L}!`,
+          after: startsWith(L, word),
         };
       }
       const others = otherLetters(L, lv.n - 1, lv.set);
       return {
         show: el("div", "big-letter pic", emoji),
-        speak: `${word}. Which letter does ${word} start with?`,
+        speak: whichLetter(word),
         choices: shuffle([L].concat(others)).map((x) => ({
-          content: shown(x), right: x === L, wrong: `That's ${x}. ${x} says ${SOUNDS[x]}. Try again!`,
+          content: shown(x), right: x === L, wrong: thatsLetter(x),
         })),
-        after: `Yes! ${word} starts with ${L}!`,
+        after: `Yes! ${cap(word)} starts with ${L}!`,
       };
     },
   };
@@ -446,7 +456,7 @@
         p.classList.add("lifted");
         dx = e.clientX - p.offsetLeft;
         dy = e.clientY - p.offsetTop;
-        K.say((it.big || !lv.sizes ? "" : "little ") + SHAPES[it.kind].name);
+        K.say(shapeName(it.kind, !(it.big || !lv.sizes)));
       });
       p.addEventListener("pointermove", (e) => {
         if (!moving) return;
@@ -476,8 +486,7 @@
         } else {
           mistakes++;
           K.chime([300, 240], 0.12);
-          const what = near.kind === it.kind ? (it.big ? "too big" : "too small") : "not a " + SHAPES[it.kind].name;
-          K.say("Oops, that hole is " + what + ". Try another one!");
+          K.say(oops(near.kind === it.kind ? (it.big ? "too big" : "too small") : "not a " + SHAPES[near.kind].name));
           p.classList.add("back");
           p.style.left = it.home[0] + "px";
           p.style.top = it.home[1] + "px";
@@ -487,13 +496,42 @@
       p.addEventListener("pointerup", drop);
       p.addEventListener("pointercancel", drop);
     }
-    setTimeout(() => K.say(lv.sizes ? "Put each shape in its hole. Big shapes in big holes, little shapes in little holes!" : "Put each shape in its matching hole!"), 300);
+    setTimeout(() => K.say(lv.sizes ? SORT_INTRO_SIZES : SORT_INTRO), 300);
   }
+  const shapeName = (kind, little) => cap((little ? "little " : "") + SHAPES[kind].name) + "!";
+  const oops = (what) => `Oops, that hole is ${what}. Try another one!`;
+  const SORT_INTRO = "Put each shape in its matching hole!";
+  const SORT_INTRO_SIZES = "Put each shape in its hole. Big shapes in big holes, little shapes in little holes!";
   const SORTER = {
     id: "shapes", icon: "🔷", levels: SORT_LEVELS.length,
     levelIcon: (i) => (SORT_LEVELS[i].sizes ? "🔷🔹 " : "🔷 ") + SORT_LEVELS[i].kinds.length * (SORT_LEVELS[i].sizes ? 2 : 1),
     play: sorterGame,
   };
+
+  // ---------- everything these games can say (tools/make-voice.py records it) ----------
+  function allLines() {
+    const out = PRAISE.concat([
+      "Try again!", "Let's count again!", "Level up! You are getting so good at this!", "You did it!",
+      "What is missing?", "What comes next?", "Hmm, look at the pattern again!", SORT_INTRO, SORT_INTRO_SIZES,
+    ]);
+    for (const [, one, many] of THINGS) {
+      out.push(`How many ${many}?`);
+      for (let n = 1; n <= 20; n++) {
+        const w = n === 1 ? one : many;
+        out.push(`Tap ${NUM_WORDS[n]} ${w}!`, countLine(n, one, many), `${cap(NUM_WORDS[n])} ${w}!`, cap(NUM_WORDS[n]) + "!");
+      }
+    }
+    for (const L of ALL) {
+      out.push(letterQuestion(L), thatsLetter(L));
+      for (const [, word] of WORDS[L]) out.push(startsWith(L, word), thatsWord(word), whichLetter(word), `Yes! ${cap(word)} starts with ${L}!`);
+    }
+    for (const kind of Object.keys(SHAPES)) {
+      out.push(shapeName(kind, false), shapeName(kind, true), oops("not a " + SHAPES[kind].name));
+    }
+    out.push(oops("too big"), oops("too small"));
+    return out;
+  }
+  window.VOICE_LINES = (window.VOICE_LINES || []).concat(allLines);
 
   // ---------- home screen tiles ----------
   const textThumb = (lines) => (ctx, w, h) => {
