@@ -1033,3 +1033,17 @@ canvas.maze { display: block; touch-action: none; }
 #menu.in-cat .menu-sound { --btn: 48px; }
 .games-bar .spacer { flex: 1; }
 .sound-toggle.muted { background: #f1e6f7; }
+/* level picker: say what it is, and what each level is */
+.lp-head { flex-basis: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; color: #7a3fc0; }
+.lp-head b { font-size: 26px; }
+.lp-head span { font-size: 16px; color: #9a6cc7; }
+.level-btn.maze:has(.cap) { height: auto; min-height: 150px; padding: 14px 10px; }
+.level-btn.maze .cap { font-size: 15px; line-height: 1.2; color: #8a5cc0; font-weight: 600; text-align: center; }
+.level-btn.maze .num:not(:only-child) { font-size: 24px; }
+@media (max-height: 600px) {
+  .lp-head b { font-size: 20px; }
+  .lp-head span { font-size: 13px; }
+  .level-btn.maze:has(.cap) { min-height: 100px; width: 130px; padding: 8px 6px; }
+  .level-btn.maze .cap { font-size: 12px; }
+  .level-btn.maze .num:not(:only-child) { font-size: 18px; }
+}

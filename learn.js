@@ -25,12 +25,17 @@
     area.innerHTML = "";
     const wrap = el("div", "level-pick mazes");
     const mine = K.getLevel("learn-" + game.id, game.levels - 1);
+    // for grown-ups: what this screen is
+    const head = el("div", "lp-head");
+    head.append(el("b", "", game.name + ": choose a level"),
+      el("span", "", "▶️ Play starts at " + K.currentPlayer().name + "'s level (gold ring). It goes up by itself as " + K.currentPlayer().name + " gets better."));
+    wrap.append(head);
     const go = el("button", "level-btn maze play-mine");
-    go.append(el("span", "who", "▶️"), el("span", "num", String(mine + 1)));
+    go.append(el("span", "who", "▶️"), el("span", "num", "Play"), el("span", "cap", "Level " + (mine + 1)));
     go.addEventListener("click", () => game.play(mine));
     if (game.lab) {
       const lab = el("button", "level-btn maze lab");
-      lab.append(el("span", "who", "🧪"), el("span", "num", "🎨"));
+      lab.append(el("span", "who", "🧪"), el("span", "num", "Mix lab"), el("span", "cap", "Free play"));
       lab.setAttribute("aria-label", "Mix lab");
       lab.addEventListener("click", game.lab);
       wrap.append(lab);
@@ -38,7 +43,7 @@
     wrap.append(go);
     for (let i = 0; i < game.levels; i++) {
       const b = el("button", "level-btn maze" + (i === mine ? " mine" : ""));
-      b.append(el("span", "who", game.levelIcon(i)), el("span", "num", String(i + 1)));
+      b.append(el("span", "who", game.levelIcon(i)), el("span", "num", "Level " + (i + 1)), el("span", "cap", game.levelInfo(i)));
       b.addEventListener("click", () => game.play(i));
       wrap.append(b);
     }
@@ -163,6 +168,7 @@
 
   const COUNT = {
     id: "count", icon: "🔢", levels: COUNT_MAX.length,
+    name: "Counting", levelInfo: (i) => "Count to " + COUNT_MAX[i],
     levelIcon: (i) => "1–" + COUNT_MAX[i],
     play: (level) => quiz(COUNT, level),
     round(level, n) {
@@ -267,6 +273,7 @@
 
   const LETTERS = {
     id: "letters", icon: "🔤", levels: LETTER_LEVELS.length,
+    name: "Letter sounds", levelInfo: (i) => ["Easy letters, 2 pictures", "Easy letters, 3 pictures", "All letters", "Small letters", "Small letters, 4 pictures", "See a picture, find its letter", "Picture → small letter"][i],
     levelIcon: (i) => (LETTER_LEVELS[i].rev ? "🍎→" : "") + (LETTER_LEVELS[i].lower ? "a" : "A"),
     play: (level) => quiz(LETTERS, level),
     round(level) {
@@ -311,6 +318,7 @@
   ];
   const PATTERNS = {
     id: "patterns", icon: "🔁", levels: PATTERN_LEVELS.length,
+    name: "Patterns", levelInfo: (i) => ["2 colors, 2 choices", "2 colors, 3 choices", "Up to 3 colors", "Doubles like 🔴🔴🔵", "Doubles, harder", "Fill in the gap", "Hardest"][i],
     levelIcon: (i) => ["🔴🔵", "🔴🔵", "🔴🟡🔵", "🔴🔴🔵", "🔴🔴🔵🔵", "🔴❓🔵", "🔴🟡🔵🟢"][i],
     play: (level) => quiz(PATTERNS, level),
     round(level) {
@@ -511,6 +519,7 @@
   const SORT_INTRO_SIZES = "Put each shape in its hole. Big shapes in big holes, little shapes in little holes!";
   const SORTER = {
     id: "shapes", icon: "🔷", levels: SORT_LEVELS.length,
+    name: "Shape sorter", levelInfo: (i) => SORT_LEVELS[i].kinds.length + " shapes" + (SORT_LEVELS[i].sizes ? ", big & small" : ""),
     levelIcon: (i) => (SORT_LEVELS[i].sizes ? "🔷🔹 " : "🔷 ") + SORT_LEVELS[i].kinds.length * (SORT_LEVELS[i].sizes ? 2 : 1),
     play: sorterGame,
   };
@@ -734,6 +743,7 @@
   }
   const MIX = {
     id: "mix", icon: "🎨", levels: MIX_LEVELS.length,
+    name: "Mix colors", levelInfo: (i) => ["What do 2 colors make?", "Which 2 make it?", "With white & black", "Everything + brown"][i],
     levelIcon: (i) => ["🔴🟡", "❓🟢", "⚪🩷", "🟤"][i],
     play: (level) => quiz(MIX, level),
     lab: () => mixLab(false),
