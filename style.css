@@ -273,6 +273,36 @@ button {
   .tools { overflow: visible; }
 }
 
+/* Short and wide screens (Android phones held sideways, small tablets):
+   tools in two columns and colours in four, so everything fits on screen */
+@media (orientation: landscape) and (max-height: 600px) {
+  :root {
+    --btn: clamp(34px, calc((100vh - 50px) / 5), 56px);
+    --sw: clamp(26px, calc((100vh - 90px) / 6 - 6px), 40px);
+  }
+  .tools {
+    display: grid;
+    grid-template-columns: repeat(2, var(--btn));
+    grid-auto-rows: var(--btn);
+    align-content: start;
+    width: auto;
+    padding: 10px 6px;
+  }
+  .tools .spacer { display: none; }
+  .palette { width: auto; padding: 10px 6px; }
+  .preview { display: none; }
+  .colors { grid-template-columns: repeat(4, var(--sw)); }
+  .games-bar { padding-top: 6px; }
+  .games-bar .btn { --btn: 52px; }
+  .game-timer { font-size: 24px; padding: 6px 14px; }
+  .win { gap: 12px; }
+  .win-big { font-size: 60px; }
+  .win-time { font-size: 32px; }
+  .win-best { font-size: 26px; }
+  .win-row .btn { width: 80px; height: 80px; font-size: 44px; }
+  .confirm-row .btn { width: 90px; height: 90px; font-size: 52px; }
+}
+
 /* ---------- Overlays ---------- */
 .overlay {
   position: fixed;
