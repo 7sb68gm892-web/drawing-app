@@ -173,7 +173,20 @@
     "draw-rainbow": "Rainbow", "draw-icecream": "Ice cream", "draw-car": "Car", "draw-train": "Train", "draw-firetruck": "Fire truck",
   };
   const named = (pg) => ({ id: pg.id, label: NAMES[pg.id] ? pg.label + " " + NAMES[pg.id] : pg.label, page: pg });
-  const traceGroup = (test) => window.TRACE_PAGES.filter((pg) => test(pg.id.replace("trace-", ""))).map(item);
+  // what each tracing tile says (the names pages already say who they are)
+  const TRACE_LABELS = {
+    "trace-lines": "〰️ Lines", "trace-shapes": "⭐ Shapes", "trace-shapes2": "🌙 More shapes", "trace-shapetrain": "🚂 Shape train",
+    "trace-bigsmall": "🐘 Big & small", "trace-bigshapes": "💗 Big shapes", "trace-shapepictures": "🏠 Shape pictures",
+    "trace-abc1": "Capital letters A to I", "trace-abc2": "Capital letters J to R", "trace-abc3": "Capital letters S to Z",
+    "trace-lower1": "Small letters a to i", "trace-lower2": "Small letters j to r", "trace-lower3": "Small letters s to z",
+    "trace-words1": "Words: cat dog sun", "trace-words2": "Words: Mom Dad love",
+    "trace-123": "Numbers 1 to 5", "trace-6789": "Numbers 6 to 10",
+    "trace-butterfly": "🦋 Butterfly", "trace-kitty": "🐱 Kitty", "trace-rainbow": "🌈 Rainbow", "trace-unicorn": "🦄 Unicorn",
+    "trace-castle": "🏰 Castle", "trace-crown": "👑 Crown", "trace-ocean": "🐠 Under the sea", "trace-mermaid": "🧜‍♀️ Mermaid",
+    "trace-fairy": "🧚‍♀️ Fairy", "trace-car": "🚗 Car", "trace-train": "🚂 Train", "trace-firetruck": "🚒 Fire truck",
+  };
+  const traceGroup = (test) => window.TRACE_PAGES.filter((pg) => test(pg.id.replace("trace-", "")))
+    .map((pg) => ({ id: pg.id, label: TRACE_LABELS[pg.id] || pg.label, page: pg }));
   const isName = (id) => id.startsWith("name");
   const isShape = (id) => /^(lines|shapes|shapetrain|bigsmall|bigshapes|shapepictures)/.test(id);
   const isLetter = (id) => /^(abc|lower|words|123|6789)/.test(id);
@@ -188,6 +201,7 @@
       intro: ["Pick something to learn to draw", "Each lesson goes one part at a time: trace the big purple dots, starting at the green dot. The next part appears by itself. At 🎉 there are no dots, so she draws it on her own."],
       groups: () => [["", window.LESSON_PAGES.map(named)]] },
     { id: "trace", label: "✏️ Trace", cover: () => ({ page: window.TRACE_PAGES.find((p) => p.id === "trace-name") }),
+      intro: ["Pick something to trace", "Start at the green dot and follow the dots. 🔊 on the page reads it out loud. ➕ Type your own turns any letters, numbers or words into a tracing page."],
       groups: () => [
         ["✏️ Make your own", [{ id: "trace-make", label: "➕ Type your own", page: window.makeTracePage("Abc\n123"), make: true }].concat(customPages().map(item))],
         ["✏️ Names", traceGroup(isName)],
