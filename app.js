@@ -162,18 +162,31 @@
   // The home screen shows one big tile per kind of thing (Color, How to draw,
   // Trace, Games). Tapping one shows everything inside it, with a ⬅️ back.
   const item = (pg) => ({ id: pg.id, label: pg.label, page: pg });
+  // names under the coloring pages and lessons, so grown-ups know what each one is
+  const NAMES = {
+    butterfly: "Butterfly", unicorn: "Unicorn", rainbow: "Rainbow", castle: "Castle", crown: "Crown", kitty: "Kitty",
+    dog: "Puppy", ocean: "Under the sea", mermaid: "Mermaid", fairy: "Fairy", fairyhouse: "Fairy house",
+    seafriends: "Sea friends", car: "Car", train: "Train", firetruck: "Fire truck",
+    "draw-flower": "Flower", "draw-kitty": "Kitty", "draw-house": "House", "draw-fish": "Fish", "draw-bunny": "Bunny",
+    "draw-ladybug": "Ladybug", "draw-butterfly": "Butterfly", "draw-unicorn": "Unicorn", "draw-dog": "Puppy",
+    "draw-dinosaur": "Dinosaur", "draw-star": "Star", "draw-crown": "Crown", "draw-cupcake": "Cupcake", "draw-owl": "Owl",
+    "draw-rainbow": "Rainbow", "draw-icecream": "Ice cream", "draw-car": "Car", "draw-train": "Train", "draw-firetruck": "Fire truck",
+  };
+  const named = (pg) => ({ id: pg.id, label: NAMES[pg.id] ? pg.label + " " + NAMES[pg.id] : pg.label, page: pg });
   const traceGroup = (test) => window.TRACE_PAGES.filter((pg) => test(pg.id.replace("trace-", ""))).map(item);
   const isName = (id) => id.startsWith("name");
   const isShape = (id) => /^(lines|shapes|shapetrain|bigsmall|bigshapes|shapepictures)/.test(id);
   const isLetter = (id) => /^(abc|lower|words|123|6789)/.test(id);
   const CATEGORIES = [
     { id: "color", label: "🎨 Color", cover: () => ({ page: window.COLORING_PAGES.find((p) => p.id === "unicorn") }),
+      intro: ["Pick a picture to color", "🪣 The paint bucket fills a whole space in one tap. 📄 Blank page is for drawing anything. Coloring is saved automatically."],
       groups: () => [
-        ["", [{ id: "blank", label: "🖍️ 📄", page: null }].concat(window.COLORING_PAGES.map(item))],
+        ["", [{ id: "blank", label: "📄 Blank page", page: null }].concat(window.COLORING_PAGES.map(named))],
         ["✏️ Drawn by a grown-up", [{ id: "own-make", label: "➕ Grown-up draws", page: null, ownMake: true }].concat(ownPages().map(item))],
       ] },
     { id: "lessons", label: "🖍️ How to draw", cover: () => ({ page: window.LESSON_PAGES.find((p) => p.id === "draw-flower") }),
-      groups: () => [["", window.LESSON_PAGES.map(item)]] },
+      intro: ["Pick something to learn to draw", "Each lesson goes one part at a time: trace the big purple dots, starting at the green dot. The next part appears by itself. At 🎉 there are no dots, so she draws it on her own."],
+      groups: () => [["", window.LESSON_PAGES.map(named)]] },
     { id: "trace", label: "✏️ Trace", cover: () => ({ page: window.TRACE_PAGES.find((p) => p.id === "trace-name") }),
       groups: () => [
         ["✏️ Make your own", [{ id: "trace-make", label: "➕ Type your own", page: window.makeTracePage("Abc\n123"), make: true }].concat(customPages().map(item))],
@@ -230,6 +243,16 @@
     h.textContent = cat.label;
     bar.append(back, h);
     tiles.append(bar);
+    if (cat.intro) {
+      const head = document.createElement("div");
+      head.className = "lp-head cat-intro";
+      const b = document.createElement("b");
+      b.textContent = cat.intro[0];
+      const t = document.createElement("span");
+      t.textContent = cat.intro[1];
+      head.append(b, t);
+      tiles.append(head);
+    }
     if (cat.players) tiles.append(window.GAME_KIT.playerPicker(buildMenu));
     if (cat.build) { cat.build(tiles); return; }
     for (const [heading, entries] of cat.groups()) {
