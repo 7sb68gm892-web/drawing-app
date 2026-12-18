@@ -326,7 +326,9 @@ button {
   .colors { grid-template-columns: repeat(4, var(--sw)); }
   .games-bar { padding-top: 6px; }
   .games-bar .btn { --btn: 52px; }
-  .game-timer { font-size: 24px; padding: 6px 14px; }
+  .game-timer, .game-player { font-size: 22px; padding: 6px 12px; }
+  .player { font-size: 18px; padding: 4px 12px 4px 8px; }
+  .player .pe { font-size: 28px; }
   .win { gap: 12px; }
   .win-big { font-size: 60px; }
   .win-time { font-size: 32px; }
@@ -470,8 +472,43 @@ button {
 .pv-name { font-size: 26px; font-weight: 700; color: #6b3aa0; white-space: nowrap; }
 .pv-best { font-weight: 800; color: #e0559c; font-variant-numeric: tabular-nums; }
 .pv-n { color: #8d6aa8; }
-.pv-bars { display: flex; align-items: flex-end; gap: 5px; height: 54px; }
-.pv-bars i { display: block; width: 20px; border-radius: 6px 6px 3px 3px; background: #c9a2ff; }
+.pv-bars { display: flex; align-items: flex-end; gap: 5px; height: 72px; }
+.pv-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; width: 22px; }
+.pv-col i { display: block; width: 20px; flex: none; max-height: calc(100% - 18px); border-radius: 6px 6px 3px 3px; background: #c9a2ff; }
+.pv-col em { font-style: normal; font-size: 13px; height: 18px; line-height: 18px; }
+.pv-bars i.best { background: #ff8cc6; }
+.pv-best small { display: block; font-size: 15px; color: #8d6aa8; font-weight: 600; white-space: nowrap; }
+.pv-filter { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 0 10px; }
+
+/* who's playing */
+.players { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px 8px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .65);
+  box-shadow: 0 4px 0 #e3b2f5;
+  font-size: 24px;
+  font-weight: 800;
+  color: #7a3fc0;
+}
+.player .pe { font-size: 40px; }
+.player.on { background: #fff; box-shadow: 0 0 0 5px #ff6fb8, 0 4px 0 #e3b2f5; }
+.player.edit { font-size: 26px; padding: 12px 16px; background: rgba(255, 255, 255, .4); }
+.game-player { font-size: 26px; font-weight: 800; color: #7a3fc0; background: #fff; border-radius: 20px; padding: 8px 16px; box-shadow: 0 4px 0 #e9b6dc; }
+.players-sheet { width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; }
+.ps-list { display: flex; flex-direction: column; gap: 8px; }
+.ps-row { display: flex; align-items: center; justify-content: space-between; font-size: 28px; font-weight: 700; color: #6b3aa0; }
+.ps-row .btn { --btn: 50px; }
+.ps-add { display: flex; gap: 10px; }
+.ps-add input { flex: 1; min-width: 0; font-size: 26px; padding: 8px 14px; border-radius: 16px; border: 3px solid #e3b2f5; font-family: inherit; }
+.ps-add .btn { --btn: 56px; }
+.ps-emojis { display: flex; flex-wrap: wrap; gap: 6px; }
+.ps-emojis button { font-size: 32px; width: 52px; height: 52px; border-radius: 14px; background: #fff3fa; }
+.ps-emojis button.on { box-shadow: 0 0 0 4px #ff6fb8; background: #fff; }
+.players-sheet .close { align-self: center; position: static; }
 .pv-bars i.best { background: #ff8cc6; }
 .pv-bars b { align-self: center; margin-left: 8px; font-size: 18px; color: #6b3aa0; font-variant-numeric: tabular-nums; }
 .game-area {

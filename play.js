@@ -658,17 +658,34 @@
   // =====================================================================
   // Progress: best times and recent times for each game and level
   // =====================================================================
+  let progressWho = ""; // "" = everyone
   function progressView() {
     K.show();
     area.innerHTML = "";
     const stats = K.loadStats();
     const order = (k) => (k.startsWith("memory") ? 0 : k.startsWith("maze") ? 1 : 2);
-    const keys = Object.keys(stats).filter((k) => stats[k].runs && stats[k].runs.length)
+    const mine = (runs) => (progressWho ? runs.filter((r) => r.who === progressWho) : runs);
+    const keys = Object.keys(stats).filter((k) => stats[k].runs && mine(stats[k].runs).length)
       .sort((a, b) => order(a) - order(b) || a.localeCompare(b, undefined, { numeric: true }));
     const box = document.createElement("div");
     box.className = "progress-view";
+    // whose times to show
+    const filter = document.createElement("div");
+    filter.className = "pv-filter";
+    const names = [["", "👨‍👩‍👧 All"]].concat(K.players().map((p) => [p.name, p.emoji + " " + p.name]));
+    for (const [who, text] of names) {
+      const f = document.createElement("button");
+      f.className = "player" + (who === progressWho ? " on" : "");
+      f.textContent = text;
+      f.addEventListener("click", () => { progressWho = who; progressView(); });
+      filter.append(f);
+    }
+    box.append(filter);
     if (!keys.length) {
-      box.innerHTML = '<div class="pv-empty">⏱️ 🃏 🌀 🫧</div>';
+      const e = document.createElement("div");
+      e.className = "pv-empty";
+      e.textContent = "⏱️ 🃏 🌀 🫧";
+      box.append(e);
       area.append(box);
       return;
     }
@@ -677,9 +694,9 @@
     head.innerHTML = "<span></span><span>🏆 best</span><span>plays</span><span>last times (shorter bar = faster)</span>";
     box.append(head);
     for (const k of keys) {
-      const { label, runs } = stats[k];
-      const times = runs.map((r) => r.ms);
-      const best = Math.min(...times);
+      const label = stats[k].label;
+      const runs = mine(stats[k].runs);
+      const bestRun = runs.reduce((x, y) => (y.ms < x.ms ? y : x));
       const recent = runs.slice(-12);
       const top = Math.max(...recent.map((r) => r.ms));
       const row = document.createElement("div");
@@ -687,25 +704,35 @@
       const name = document.createElement("span");
       name.className = "pv-name";
       name.textContent = label;
-      const b = document.createElement("span");
-      b.className = "pv-best";
-      b.textContent = K.fmt(best);
+      const best = document.createElement("span");
+      best.className = "pv-best";
+      best.textContent = K.fmt(bestRun.ms);
+      if (bestRun.who) {
+        const who = document.createElement("small");
+        who.textContent = K.emojiFor(bestRun.who) + " " + bestRun.who;
+        best.append(who);
+      }
       const n = document.createElement("span");
       n.className = "pv-n";
       n.textContent = runs.length;
       const bars = document.createElement("span");
       bars.className = "pv-bars";
-      recent.forEach((r, i) => {
+      for (const r of recent) {
+        const col = document.createElement("span");
+        col.className = "pv-col";
         const bar = document.createElement("i");
         bar.style.height = Math.max(8, (r.ms / top) * 100) + "%";
-        if (r.ms === best) bar.className = "best";
-        bar.title = K.fmt(r.ms) + " · " + new Date(r.d).toLocaleDateString();
-        bars.append(bar);
-      });
+        if (r === bestRun) bar.className = "best";
+        const who = document.createElement("em");
+        who.textContent = r.who && !progressWho ? K.emojiFor(r.who) : "";
+        col.title = K.fmt(r.ms) + (r.who ? " · " + r.who : "") + " · " + new Date(r.d).toLocaleDateString();
+        col.append(bar, who);
+        bars.append(col);
+      }
       const last = document.createElement("b");
       last.textContent = K.fmt(recent[recent.length - 1].ms);
       bars.append(last);
-      row.append(name, b, n, bars);
+      row.append(name, best, n, bars);
       box.append(row);
     }
     area.append(box);

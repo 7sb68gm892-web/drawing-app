@@ -14,6 +14,7 @@
   function show() {
     stopAll();
     hideTimer();
+    showPlayerChip();
     $("menu").classList.add("hidden");
     screen.classList.remove("hidden");
   }
@@ -64,19 +65,156 @@
   function loadStats() {
     try { return JSON.parse(localStorage.getItem("game-stats") || "{}"); } catch (e) { return {}; }
   }
+  // ---------- who is playing ----------
+  const DEFAULT_PLAYERS = [{ name: "Rhyan", emoji: "🦄" }, { name: "Alina", emoji: "🧚‍♀️" }, { name: "Ash", emoji: "🚒" }];
+  const PLAYER_EMOJI = ["🦄", "🧚‍♀️", "🚒", "🦕", "🐱", "🐶", "🚀", "🌈", "👑", "🦋", "🐰", "🚂", "🧜‍♀️", "🦖", "⭐", "🐻"];
+  function players() {
+    try {
+      const list = JSON.parse(localStorage.getItem("players"));
+      if (Array.isArray(list) && list.length) return list;
+    } catch (e) { /* fall through */ }
+    return DEFAULT_PLAYERS.slice();
+  }
+  const savePlayers = (list) => localStorage.setItem("players", JSON.stringify(list));
+  function currentPlayer() {
+    const list = players();
+    return list.find((p) => p.name === localStorage.getItem("player")) || list[0];
+  }
+  const emojiFor = (name) => { const p = players().find((q) => q.name === name); return p ? p.emoji : "🙂"; };
+  const playerChip = $("gamePlayer");
+  function showPlayerChip() {
+    const p = currentPlayer();
+    playerChip.textContent = p.emoji + " " + p.name;
+  }
+
+  // keeps 60 results per game and level; each result says who played
   function record(key, label, ms, tries) {
     const stats = loadStats();
     const entry = stats[key] || (stats[key] = { label, runs: [] });
     entry.label = label;
-    const best = entry.runs.length ? Math.min(...entry.runs.map((r) => r.ms)) : Infinity;
-    entry.runs.push({ ms: Math.round(ms), tries: tries || 0, d: Date.now() });
-    if (entry.runs.length > 40) entry.runs.splice(0, entry.runs.length - 40);
+    const who = currentPlayer().name;
+    const times = (runs) => runs.map((r) => r.ms);
+    const best = entry.runs.length ? Math.min(...times(entry.runs)) : Infinity;
+    const mine = entry.runs.filter((r) => r.who === who);
+    const myBest = mine.length ? Math.min(...times(mine)) : Infinity;
+    entry.runs.push({ ms: Math.round(ms), tries: tries || 0, d: Date.now(), who });
+    if (entry.runs.length > 60) entry.runs.splice(0, entry.runs.length - 60);
     try { localStorage.setItem("game-stats", JSON.stringify(stats)); } catch (e) { /* storage full */ }
-    return { ms, newBest: entry.runs.length > 1 && ms < best, first: entry.runs.length === 1 };
+    return {
+      ms, who,
+      record: entry.runs.length > 1 && ms < best, // fastest of everyone
+      newBest: mine.length > 0 && ms < myBest, // fastest for this player
+    };
   }
-  // the level a game is on, going up as she gets better
-  const getLevel = (key, max) => Math.min(max, Math.max(0, Number(localStorage.getItem("level-" + key)) || 0));
-  const setLevel = (key, v) => localStorage.setItem("level-" + key, String(v));
+  // the level a game is on for this player, going up as they get better
+  const levelKey = (key) => "level-" + key + "-" + currentPlayer().name;
+  const getLevel = (key, max) => {
+    const v = localStorage.getItem(levelKey(key));
+    return Math.min(max, Math.max(0, Number(v != null ? v : localStorage.getItem("level-" + key)) || 0));
+  };
+  const setLevel = (key, v) => localStorage.setItem(levelKey(key), String(v));
+
+  // "Who's playing?" row, shown at the top of the Games list
+  function playerPicker(onChange) {
+    const row = document.createElement("div");
+    row.className = "players";
+    const me = currentPlayer().name;
+    for (const p of players()) {
+      const b = document.createElement("button");
+      b.className = "player" + (p.name === me ? " on" : "");
+      b.innerHTML = '<span class="pe"></span><span class="pn"></span>';
+      b.querySelector(".pe").textContent = p.emoji;
+      b.querySelector(".pn").textContent = p.name;
+      b.addEventListener("click", () => {
+        localStorage.setItem("player", p.name);
+        chime([660, 880]);
+        onChange();
+      });
+      row.append(b);
+    }
+    const edit = document.createElement("button");
+    edit.className = "player edit";
+    edit.textContent = "✏️";
+    edit.setAttribute("aria-label", "Change names");
+    edit.addEventListener("click", () => editPlayers(onChange));
+    row.append(edit);
+    return row;
+  }
+
+  // a grown-up screen to add or remove names
+  function editPlayers(onDone) {
+    const sheet = document.createElement("div");
+    sheet.className = "overlay";
+    const box = document.createElement("div");
+    box.className = "sheet players-sheet";
+    sheet.append(box);
+    let pickedEmoji = PLAYER_EMOJI[0];
+    function draw() {
+      box.innerHTML = "";
+      const list = document.createElement("div");
+      list.className = "ps-list";
+      for (const p of players()) {
+        const row = document.createElement("div");
+        row.className = "ps-row";
+        const n = document.createElement("span");
+        n.textContent = p.emoji + " " + p.name;
+        const del = document.createElement("button");
+        del.className = "btn";
+        del.textContent = "🗑️";
+        del.setAttribute("aria-label", "Remove " + p.name);
+        del.addEventListener("click", () => {
+          if (players().length <= 1) return;
+          if (!confirm("Remove " + p.name + "? Their times stay in the records.")) return;
+          savePlayers(players().filter((q) => q.name !== p.name));
+          draw();
+        });
+        row.append(n, del);
+        list.append(row);
+      }
+      const add = document.createElement("div");
+      add.className = "ps-add";
+      const input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 12;
+      input.placeholder = "New name";
+      input.autocomplete = "off";
+      const emojis = document.createElement("div");
+      emojis.className = "ps-emojis";
+      for (const e of PLAYER_EMOJI) {
+        const b = document.createElement("button");
+        b.textContent = e;
+        if (e === pickedEmoji) b.className = "on";
+        b.addEventListener("click", () => {
+          pickedEmoji = e;
+          emojis.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+        });
+        emojis.append(b);
+      }
+      const ok = document.createElement("button");
+      ok.className = "btn";
+      ok.textContent = "➕";
+      ok.setAttribute("aria-label", "Add name");
+      ok.addEventListener("click", () => {
+        const name = input.value.trim();
+        if (!name) { input.focus(); return; }
+        const list = players();
+        const same = list.find((q) => q.name.toLowerCase() === name.toLowerCase());
+        if (same) same.emoji = pickedEmoji; else list.push({ name, emoji: pickedEmoji });
+        savePlayers(list);
+        localStorage.setItem("player", same ? same.name : name);
+        draw();
+      });
+      add.append(input, ok);
+      const close = document.createElement("button");
+      close.className = "btn close";
+      close.textContent = "✅";
+      close.setAttribute("aria-label", "Done");
+      close.addEventListener("click", () => { sheet.remove(); onDone(); });
+      box.append(list, add, emojis, close);
+    }
+    draw();
+    document.body.append(sheet);
+  }
 
   // ---------- little sounds (made by the iPad, no files or internet) ----------
   let audio = null;
@@ -149,7 +287,9 @@
       t.textContent = "⏱️ " + fmt(info.ms != null ? info.ms : ms);
       box.append(t);
       const extra = [];
-      if (info.newBest) extra.push("🏆 New best!");
+      const p = emojiFor(info.who) + " " + info.who;
+      if (info.record) extra.push("👑 New record! " + p);
+      else if (info.newBest) extra.push("🏆 " + p + "'s best!");
       if (info.levelUp) extra.push("⬆️ Level up!");
       if (extra.length) {
         const e = document.createElement("div");
@@ -536,6 +676,7 @@
   window.GAME_KIT = {
     show, burst, celebrate, chime, area, EMOJI_FONT, shuffle,
     startTimer, stopTimer, hideTimer, record, getLevel, setLevel, fmt, loadStats,
+    players, currentPlayer, emojiFor, playerPicker,
     onResize(fn) { resizeHandler = fn; window.addEventListener("resize", onResize); },
     stopTimers: [], // functions to call when leaving a game
   };

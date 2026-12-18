@@ -188,6 +188,7 @@
     h.textContent = cat.label;
     bar.append(back, h);
     tiles.append(bar);
+    if (cat.id === "games") tiles.append(window.GAME_KIT.playerPicker(buildMenu));
     for (const [heading, entries] of cat.groups()) {
       if (heading) {
         const sh = document.createElement("h3");
