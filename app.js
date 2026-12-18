@@ -135,7 +135,12 @@
   }
 
   // ---------- home screen ----------
-  const ALL_PAGES = () => window.COLORING_PAGES.concat(window.TRACE_PAGES, window.LESSON_PAGES);
+  // ✏️ tracing pages a grown-up typed in: [{ id, text }]
+  const customTraces = () => {
+    try { return JSON.parse(localStorage.getItem("custom-traces")) || []; } catch (e) { return []; }
+  };
+  const customPages = () => customTraces().map((c) => window.makeTracePage(c.text, c.id)).filter(Boolean);
+  const ALL_PAGES = () => window.COLORING_PAGES.concat(window.TRACE_PAGES, customPages(), window.LESSON_PAGES);
 
   // The home screen shows one big tile per kind of thing (Color, How to draw,
   // Trace, Games). Tapping one shows everything inside it, with a ⬅️ back.
@@ -151,6 +156,7 @@
       groups: () => [["", window.LESSON_PAGES.map(item)]] },
     { id: "trace", label: "✏️ Trace", cover: () => ({ page: window.TRACE_PAGES.find((p) => p.id === "trace-name") }),
       groups: () => [
+        ["✏️ Make your own", [{ id: "trace-make", label: "➕ Type your own", page: window.makeTracePage("Abc\n123"), make: true }].concat(customPages().map(item))],
         ["✏️ Names", traceGroup(isName)],
         ["🔤 Letters & numbers", traceGroup(isLetter)],
         ["🔷 Lines & shapes", traceGroup(isShape)],
@@ -214,9 +220,101 @@
         tiles.append(sh);
       }
       for (const entry of entries) {
-        tiles.append(makeTile(entry, () => (entry.game ? entry.game.open() : openPage(entry.id))));
+        const open = entry.make ? () => makeTraceSheet() : entry.game ? () => entry.game.open() : () => openPage(entry.id);
+        tiles.append(makeTile(entry, open, entry.make ? " make" : ""));
       }
     }
+  }
+
+  // a grown-up screen: type letters, numbers or words, get a tracing page
+  function makeTraceSheet() {
+    const sheet = document.createElement("div");
+    sheet.className = "overlay";
+    const box = document.createElement("div");
+    box.className = "sheet players-sheet make-sheet";
+    sheet.append(box);
+    const close = () => { sheet.remove(); buildMenu(); };
+    function draw() {
+      box.innerHTML = "";
+      const h = document.createElement("h3");
+      h.textContent = "✏️ Make a tracing page";
+      const input = document.createElement("textarea");
+      input.rows = 3;
+      input.placeholder = "Type a letter, number or word\n(up to 3 lines)";
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      input.setAttribute("autocapitalize", "off");
+      const note = document.createElement("p");
+      note.className = "mk-note";
+      note.textContent = "Letters and numbers only · 14 per line";
+      const preview = document.createElement("canvas");
+      preview.width = 400;
+      preview.height = 300;
+      preview.className = "mk-preview";
+      const pctx = preview.getContext("2d");
+      const show = () => {
+        // keep only what can be traced, and at most 3 lines
+        const lines = input.value.replace(/[^A-Za-z0-9 \n]/g, "").split("\n").slice(0, 3).map((l) => l.slice(0, 14));
+        const clean = lines.join("\n");
+        if (clean !== input.value) input.value = clean;
+        pctx.fillStyle = "#fff";
+        pctx.fillRect(0, 0, 400, 300);
+        const pg = window.makeTracePage(clean, "preview");
+        if (pg) window.renderPage(pctx, pg, 400, 300);
+        make.disabled = !pg;
+      };
+      input.addEventListener("input", show);
+      const row = document.createElement("div");
+      row.className = "mk-buttons";
+      const make = document.createElement("button");
+      make.className = "btn";
+      make.textContent = "✅";
+      make.setAttribute("aria-label", "Make the page");
+      make.addEventListener("click", () => {
+        const pg = window.makeTracePage(input.value);
+        if (!pg) return;
+        localStorage.setItem("custom-traces", JSON.stringify([{ id: pg.id, text: pg.text }].concat(customTraces())));
+        sheet.remove();
+        buildMenu();
+        openPage(pg.id);
+      });
+      const cancel = document.createElement("button");
+      cancel.className = "btn";
+      cancel.textContent = "❌";
+      cancel.setAttribute("aria-label", "Close");
+      cancel.addEventListener("click", close);
+      row.append(cancel, make);
+      box.append(h, input, note, preview, row);
+      // pages made before, with 🗑️
+      const saved = customTraces();
+      if (saved.length) {
+        const list = document.createElement("div");
+        list.className = "ps-list";
+        for (const c of saved) {
+          const r = document.createElement("div");
+          r.className = "ps-row";
+          const n = document.createElement("span");
+          n.textContent = c.text.replace(/\n/g, " · ");
+          const del = document.createElement("button");
+          del.className = "btn";
+          del.textContent = "🗑️";
+          del.setAttribute("aria-label", "Delete " + c.text);
+          del.addEventListener("click", () => {
+            if (!confirm("Delete the page \"" + c.text.replace(/\n/g, " ") + "\"?")) return;
+            localStorage.setItem("custom-traces", JSON.stringify(customTraces().filter((x) => x.id !== c.id)));
+            store.del(c.id);
+            draw();
+          });
+          r.append(n, del);
+          list.append(r);
+        }
+        box.append(list);
+      }
+      show();
+      setTimeout(() => input.focus(), 50);
+    }
+    draw();
+    document.body.append(sheet);
   }
 
   function openCategory(id) {

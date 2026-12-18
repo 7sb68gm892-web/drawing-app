@@ -568,6 +568,64 @@
     else pg.say = [{ text: "Start at the green dot, and follow the dots!" }];
   }
 
+  // ---------- ✏️ make your own: a grown-up types it, it becomes a tracing page ----------
+  const cleanTrace = (text) => String(text || "").split(/\n/)
+    .map((l) => l.replace(/[^A-Za-z0-9 ]/g, "").replace(/\s+/g, " ").trim().slice(0, 14))
+    .filter(Boolean).slice(0, 3);
+  const units = (t) => Array.from(t).reduce((n, ch) => n + (GLYPHS[ch] ? GLYPHS[ch].w : 40), 0) + 22 * (t.length - 1);
+  const fitCap = (t) => Math.min(120, Math.floor(70000 / units(t)));
+  function traceRows(lines) {
+    if (lines.length === 1 && lines[0].length <= 2) {
+      // one letter or number: say "A A A A" across the row
+      let row = lines[0];
+      while (row.length < 20 && fitCap(row + " " + lines[0]) >= 100) row += " " + lines[0];
+      return [row, row, ""];
+    }
+    if (lines.length === 1) return [lines[0], lines[0], ""];
+    if (lines.length === 2) return [lines[0], lines[1], ""];
+    return lines;
+  }
+  function sayFor(word) {
+    if (/^[A-Za-z]$/.test(word)) {
+      const U = word.toUpperCase();
+      const little = word !== U ? "Little " : "";
+      return U === "X" ? little + "X. Fox ends with X." : `${little}${U}. ${U} is for ${ABC_WORDS[U]}.`;
+    }
+    if (/^[0-9]$/.test(word)) return NUMBER_WORDS[+word].charAt(0).toUpperCase() + NUMBER_WORDS[+word].slice(1) + ".";
+    if (/^[0-9]+$/.test(word)) return word.split("").join(", ") + ". " + word + "!";
+    return spell(word);
+  }
+  function makeTracePage(text, id) {
+    const lines = cleanTrace(text);
+    if (!lines.length) return null;
+    const rows = traceRows(lines);
+    const caps = rows.map((r, i) => (r ? fitCap(r) : fitCap(rows[i - 1] || lines[0])));
+    const say = [];
+    rows.forEach((r, i) => {
+      if (r && (i === 0 || r !== rows[i - 1])) {
+        const words = lines.length === 1 ? [lines[0]] : r.split(" ");
+        say.push({ text: words.map(sayFor).join(" "), x: 400, y: ROWS[i] - caps[i] / 2, w: 760, h: caps[i] + 50 });
+      }
+    });
+    if (!rows[2]) say.push({ text: "Now you try! Write " + lines[0] + " on your own.", x: 400, y: ROWS[2] - caps[2] / 2, w: 760, h: caps[2] + 50 });
+    return {
+      id: id || "trace-custom-" + Date.now(),
+      text: lines.join("\n"),
+      label: "✏️ " + lines.join(" "),
+      trace: true,
+      custom: true,
+      say,
+      draw(p) {
+        rows.forEach((r, i) => {
+          if (r) { p.lines(ROWS[i], caps[i]); p.write(r, 400, ROWS[i], caps[i], GLYPHS); }
+          else { p.lines(ROWS[i], caps[i], 100, 770); p.emoji("✏️", 55, ROWS[i] - caps[i] / 2, 44); }
+        });
+      },
+    };
+  }
+  window.makeTracePage = makeTracePage;
+  window.cleanTrace = cleanTrace;
+
   window.TRACE_PAGES = TRACE_PAGES;
   window.LESSON_PAGES = LESSON_PAGES;
   window.GLYPHS = GLYPHS;
