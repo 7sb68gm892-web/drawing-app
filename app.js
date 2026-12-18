@@ -167,6 +167,7 @@
     butterfly: "Butterfly", unicorn: "Unicorn", rainbow: "Rainbow", castle: "Castle", crown: "Crown", kitty: "Kitty",
     dog: "Puppy", ocean: "Under the sea", mermaid: "Mermaid", fairy: "Fairy", fairyhouse: "Fairy house",
     seafriends: "Sea friends", car: "Car", train: "Train", firetruck: "Fire truck",
+    xmastree: "Christmas tree", snowman: "Snowman", santa: "Santa", reindeer: "Reindeer", gingerbread: "Gingerbread house",
     "draw-flower": "Flower", "draw-kitty": "Kitty", "draw-house": "House", "draw-fish": "Fish", "draw-bunny": "Bunny",
     "draw-ladybug": "Ladybug", "draw-butterfly": "Butterfly", "draw-unicorn": "Unicorn", "draw-dog": "Puppy",
     "draw-dinosaur": "Dinosaur", "draw-star": "Star", "draw-crown": "Crown", "draw-cupcake": "Cupcake", "draw-owl": "Owl",
@@ -194,7 +195,8 @@
     { id: "color", label: "🎨 Color", cover: () => ({ page: window.COLORING_PAGES.find((p) => p.id === "unicorn") }),
       intro: ["Pick a picture to color", "🪣 The paint bucket fills a whole space in one tap. 📄 Blank page is for drawing anything. Coloring is saved automatically."],
       groups: () => [
-        ["", [{ id: "blank", label: "📄 Blank page", page: null }].concat(window.COLORING_PAGES.map(named))],
+        ["🎄 Christmas", window.COLORING_PAGES.filter((pg) => pg.xmas).map(named)],
+        ["🖍️ All pictures", [{ id: "blank", label: "📄 Blank page", page: null }].concat(window.COLORING_PAGES.filter((pg) => !pg.xmas).map(named))],
         ["✏️ Drawn by a grown-up", [{ id: "own-make", label: "➕ Grown-up draws", page: null, ownMake: true }].concat(ownPages().map(item))],
       ] },
     { id: "lessons", label: "🖍️ How to draw", cover: () => ({ page: window.LESSON_PAGES.find((p) => p.id === "draw-flower") }),
