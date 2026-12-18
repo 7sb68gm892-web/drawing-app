@@ -167,6 +167,23 @@
       },
     },
     {
+      id: "trace-name-alina",
+      label: "Alina 🌸",
+      trace: true,
+      draw(p) {
+        p.emoji("🧚‍♀️", 60, 60, 60);
+        p.emoji("🌈", 740, 60, 60);
+        p.emoji("🌸", 60, 540, 50);
+        p.emoji("⭐", 740, 540, 50);
+        // trace it
+        p.lines(260, 160, 110, 690);
+        p.write("Alina", 400, 260, 160, GLYPHS);
+        // now try on your own
+        p.lines(500, 130, 110, 690);
+        p.emoji("✏️", 75, 440, 44);
+      },
+    },
+    {
       id: "trace-lines",
       label: "〰️",
       trace: true,
