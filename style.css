@@ -102,6 +102,38 @@ button {
 }
 .tile.blank .label { font-size: 30px; }
 
+/* big category tiles on the first screen */
+.tile.cat .label { font-size: clamp(16px, 2.5vw, 38px); font-weight: 800; color: #8a3fd6; margin: 8px 0 4px; white-space: nowrap; overflow: hidden; }
+/* four big tiles that always fit on one screen: a row of 4 sideways, 2 x 2 upright */
+#menu:not(.in-cat) .tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: min(1320px, calc(4 * (100vh - 170px) / .75 * .82 + 120px));
+  margin-top: max(0px, calc((100vh - 170px - (100vw - 120px) / 4 * .9) / 2 - 40px));
+}
+@media (orientation: portrait) {
+  #menu:not(.in-cat) .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: min(800px, calc(2 * (100vh - 230px) / 2 / .75 * .82 + 80px));
+    margin-top: 20px;
+  }
+  .tile.cat .label { font-size: clamp(18px, 4.6vw, 40px); }
+}
+#menu.in-cat .title { display: none; }
+.cat-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 6px;
+}
+.cat-bar h2 {
+  margin: 0;
+  font-size: 44px;
+  color: #fff;
+  text-shadow: 0 3px 0 #e05aa6, 0 6px 14px rgba(160, 60, 200, .35);
+}
+.cat-bar .btn { --btn: 64px; }
+
 .version { margin: 0 0 24px; font-size: 13px; color: rgba(110, 60, 150, .55); }
 
 /* ---------- Studio ---------- */

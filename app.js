@@ -126,37 +126,98 @@
   // ---------- home screen ----------
   const ALL_PAGES = () => window.COLORING_PAGES.concat(window.TRACE_PAGES, window.LESSON_PAGES);
 
+  // The home screen shows one big tile per kind of thing (Color, How to draw,
+  // Trace, Games). Tapping one shows everything inside it, with a ⬅️ back.
+  const item = (pg) => ({ id: pg.id, label: pg.label, page: pg });
+  const traceGroup = (test) => window.TRACE_PAGES.filter((pg) => test(pg.id.replace("trace-", ""))).map(item);
+  const isName = (id) => id.startsWith("name");
+  const isShape = (id) => /^(lines|shapes|shapetrain|bigsmall|bigshapes|shapepictures)/.test(id);
+  const isLetter = (id) => /^(abc|lower|words|123|6789)/.test(id);
+  const CATEGORIES = [
+    { id: "color", label: "🎨 Color", cover: () => ({ page: window.COLORING_PAGES.find((p) => p.id === "unicorn") }),
+      groups: () => [["", [{ id: "blank", label: "🖍️ 📄", page: null }].concat(window.COLORING_PAGES.map(item))]] },
+    { id: "lessons", label: "🖍️ How to draw", cover: () => ({ page: window.LESSON_PAGES.find((p) => p.id === "draw-flower") }),
+      groups: () => [["", window.LESSON_PAGES.map(item)]] },
+    { id: "trace", label: "✏️ Trace", cover: () => ({ page: window.TRACE_PAGES.find((p) => p.id === "trace-name") }),
+      groups: () => [
+        ["✏️ Names", traceGroup(isName)],
+        ["🔤 Letters & numbers", traceGroup(isLetter)],
+        ["🔷 Lines & shapes", traceGroup(isShape)],
+        ["🖼️ Pictures", traceGroup((id) => !isName(id) && !isShape(id) && !isLetter(id))],
+      ] },
+    { id: "games", label: "🎮 Games", cover: () => ({ game: window.GAMES[0] }),
+      groups: () => [["", window.GAMES.map((g) => ({ id: g.id, label: g.label, game: g }))]] },
+  ];
+  let menuCat = null; // which category is open (null = the big tiles)
+
+  function makeTile(entry, onClick, extraClass) {
+    const btn = document.createElement("button");
+    btn.className = "tile" + (entry.page || entry.game ? "" : " blank") + (extraClass || "");
+    const c = document.createElement("canvas");
+    c.width = 400;
+    c.height = 300;
+    const label = document.createElement("span");
+    label.className = "label";
+    label.textContent = entry.label;
+    btn.append(c, label);
+    btn.addEventListener("click", onClick);
+    drawThumb(c, entry);
+    return btn;
+  }
+
   function buildMenu() {
     const tiles = $("tiles");
     tiles.innerHTML = "";
-    const sections = [
-      ["🎨 Color", [{ id: "blank", label: "🖍️ 📄", page: null }].concat(
-        window.COLORING_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg })))],
-      ["🎮 Games", window.GAMES.map((g) => ({ id: g.id, label: g.label, game: g }))],
-      ["🖍️ How to draw", window.LESSON_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg }))],
-      ["✏️ Trace", window.TRACE_PAGES.map((pg) => ({ id: pg.id, label: pg.label, page: pg }))],
-    ];
-    for (const [heading, entries] of sections) {
-      const h = document.createElement("h2");
-      h.className = "section";
-      h.textContent = heading;
-      tiles.append(h);
+    const cat = CATEGORIES.find((c) => c.id === menuCat);
+    menu.classList.toggle("in-cat", !!cat);
+    if (!cat) {
+      for (const c of CATEGORIES) {
+        const cover = Object.assign({ id: "cover-" + c.id, label: c.label }, c.cover());
+        tiles.append(makeTile(cover, () => openCategory(c.id), " cat"));
+      }
+      return;
+    }
+    const bar = document.createElement("div");
+    bar.className = "cat-bar";
+    const back = document.createElement("button");
+    back.className = "btn";
+    back.textContent = "⬅️";
+    back.setAttribute("aria-label", "Back");
+    back.addEventListener("click", () => (history.state && history.state.cat ? history.back() : openCategory(null)));
+    const h = document.createElement("h2");
+    h.textContent = cat.label;
+    bar.append(back, h);
+    tiles.append(bar);
+    for (const [heading, entries] of cat.groups()) {
+      if (heading) {
+        const sh = document.createElement("h3");
+        sh.className = "section";
+        sh.textContent = heading;
+        tiles.append(sh);
+      }
       for (const entry of entries) {
-        const btn = document.createElement("button");
-        btn.className = "tile" + (entry.page || entry.game ? "" : " blank");
-        const c = document.createElement("canvas");
-        c.width = 400;
-        c.height = 300;
-        const label = document.createElement("span");
-        label.className = "label";
-        label.textContent = entry.label;
-        btn.append(c, label);
-        btn.addEventListener("click", () => (entry.game ? entry.game.open() : openPage(entry.id)));
-        tiles.append(btn);
-        drawThumb(c, entry);
+        tiles.append(makeTile(entry, () => (entry.game ? entry.game.open() : openPage(entry.id))));
       }
     }
   }
+
+  function openCategory(id) {
+    menuCat = id;
+    // so the Android back button/gesture goes back to the big tiles
+    if (id && !(history.state && history.state.cat === id)) history.pushState({ cat: id }, "");
+    buildMenu();
+    menu.scrollTop = 0;
+  }
+  function keepBackStep() {
+    if (menuCat && !(history.state && history.state.cat === menuCat)) history.pushState({ cat: menuCat }, "");
+  }
+  window.addEventListener("popstate", () => {
+    if (!studio.classList.contains("hidden")) { showMenu(); return; }
+    if (!$("games").classList.contains("hidden")) { $("gamesHome").click(); return; }
+    menuCat = history.state && history.state.cat ? history.state.cat : null;
+    buildMenu();
+  });
+  $("gamesHome").addEventListener("click", () => setTimeout(keepBackStep, 0));
 
   function drawThumb(c, entry) {
     const ctx = c.getContext("2d");
@@ -175,6 +236,7 @@
       studio.classList.add("hidden");
       menu.classList.remove("hidden");
       buildMenu();
+      keepBackStep();
     });
   }
 
