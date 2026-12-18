@@ -13,10 +13,12 @@
   function stopAll() { (window.GAME_KIT ? window.GAME_KIT.stopTimers.splice(0) : []).forEach((fn) => fn()); }
   function show() {
     stopAll();
+    hideTimer();
     $("menu").classList.add("hidden");
     screen.classList.remove("hidden");
   }
   function goHome() {
+    hideTimer();
     window.removeEventListener("resize", onResize);
     resizeHandler = null;
     area.innerHTML = "";
@@ -35,6 +37,46 @@
     }
     return a;
   };
+
+  // ---------- stopwatch shown at the top of a game ----------
+  const timerEl = $("gameTimer");
+  let timerStart = 0, timerTick = 0;
+  const fmt = (ms) => {
+    const s = Math.round(ms / 1000);
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  };
+  function startTimer() {
+    stopTimer();
+    timerStart = performance.now();
+    timerEl.textContent = "⏱️ 0:00";
+    timerEl.classList.remove("hidden");
+    timerTick = setInterval(() => { timerEl.textContent = "⏱️ " + fmt(performance.now() - timerStart); }, 500);
+  }
+  function stopTimer() {
+    clearInterval(timerTick);
+    timerTick = 0;
+    return timerStart ? performance.now() - timerStart : 0;
+  }
+  function hideTimer() { stopTimer(); timerStart = 0; timerEl.classList.add("hidden"); }
+
+  // ---------- results kept on this iPad only, to see her get faster ----------
+  // stats[key] = { label, runs: [{ ms, tries, d }] } (newest last, up to 40)
+  function loadStats() {
+    try { return JSON.parse(localStorage.getItem("game-stats") || "{}"); } catch (e) { return {}; }
+  }
+  function record(key, label, ms, tries) {
+    const stats = loadStats();
+    const entry = stats[key] || (stats[key] = { label, runs: [] });
+    entry.label = label;
+    const best = entry.runs.length ? Math.min(...entry.runs.map((r) => r.ms)) : Infinity;
+    entry.runs.push({ ms: Math.round(ms), tries: tries || 0, d: Date.now() });
+    if (entry.runs.length > 40) entry.runs.splice(0, entry.runs.length - 40);
+    try { localStorage.setItem("game-stats", JSON.stringify(stats)); } catch (e) { /* storage full */ }
+    return { ms, newBest: entry.runs.length > 1 && ms < best, first: entry.runs.length === 1 };
+  }
+  // the level a game is on, going up as she gets better
+  const getLevel = (key, max) => Math.min(max, Math.max(0, Number(localStorage.getItem("level-" + key)) || 0));
+  const setLevel = (key, v) => localStorage.setItem("level-" + key, String(v));
 
   // ---------- little sounds (made by the iPad, no files or internet) ----------
   let audio = null;
@@ -79,7 +121,9 @@
   }
 
   // the "you did it!" message with buttons
-  function celebrate(buttons) {
+  // info (optional): { ms, newBest, first, levelUp }
+  function celebrate(buttons, info) {
+    const ms = stopTimer();
     winSound();
     const r = area.getBoundingClientRect();
     burst(r.left + r.width / 2, r.top + r.height / 2, ["🎉", "⭐", "💜", "✨", "🌈"], 14);
@@ -98,18 +142,42 @@
       b.addEventListener("click", fn);
       row.append(b);
     }
-    box.append(big, row);
+    box.append(big);
+    if (info) {
+      const t = document.createElement("div");
+      t.className = "win-time";
+      t.textContent = "⏱️ " + fmt(info.ms != null ? info.ms : ms);
+      box.append(t);
+      const extra = [];
+      if (info.newBest) extra.push("🏆 New best!");
+      if (info.levelUp) extra.push("⬆️ Level up!");
+      if (extra.length) {
+        const e = document.createElement("div");
+        e.className = "win-best";
+        e.textContent = extra.join("  ");
+        box.append(e);
+      }
+    }
+    box.append(row);
     setTimeout(() => area.append(box), 500);
   }
 
   // =====================================================================
   // Memory match
   // =====================================================================
-  const CARD_PICTURES = ["🦄", "🦋", "🧜‍♀️", "🧚‍♀️", "👑", "🌈", "🐱", "🐶", "🍓", "🧁", "⭐", "💖", "🐰", "🦕", "🌸", "🐠"];
+  const CARD_THEMES = {
+    cute: ["🦄", "🦋", "🧜‍♀️", "🧚‍♀️", "👑", "🌈", "🐱", "🐶", "🍓", "🧁", "⭐", "💖", "🐰", "🦕", "🌸", "🐠"],
+    go: ["🚗", "🚒", "🚂", "🚓", "🚑", "🚌", "🚜", "🚀", "✈️", "🚁", "🏎️", "🚚", "🚕", "⛵", "🚲", "🛻"],
+  };
+  CARD_THEMES.mix = CARD_THEMES.cute.slice(0, 8).concat(CARD_THEMES.go.slice(0, 8));
+  const THEME_ICONS = [["cute", "🦄"], ["go", "🚒"], ["mix", "🦄🚒"]];
+  const theme = () => (CARD_THEMES[localStorage.getItem("memory-theme")] ? localStorage.getItem("memory-theme") : "cute");
   const MEMORY_LEVELS = [
     { cards: 6, cols: 3, colsTall: 2 },
     { cards: 8, cols: 4, colsTall: 2 },
     { cards: 12, cols: 4, colsTall: 3 },
+    { cards: 16, cols: 4, colsTall: 4 },
+    { cards: 20, cols: 5, colsTall: 4 },
   ];
 
   function memoryMenu() {
@@ -118,9 +186,26 @@
     resizeHandler = null;
     const wrap = document.createElement("div");
     wrap.className = "level-pick";
+    // picture set: cute things, vehicles, or a mix
+    const themes = document.createElement("div");
+    themes.className = "theme-row";
+    for (const [id, icon] of THEME_ICONS) {
+      const t = document.createElement("button");
+      t.className = "theme-btn" + (theme() === id ? " on" : "");
+      t.textContent = icon;
+      t.addEventListener("click", () => { localStorage.setItem("memory-theme", id); memoryMenu(); });
+      themes.append(t);
+    }
+    // ▶️ plays at her level, which goes up as she gets better
+    const mine = getLevel("memory", MEMORY_LEVELS.length - 1);
+    const go = document.createElement("button");
+    go.className = "level-btn big-choice play-mine";
+    go.innerHTML = `<span>▶️</span><span class="lvl">${MEMORY_LEVELS[mine].cards}</span>`;
+    go.addEventListener("click", () => memoryGame(mine));
+    wrap.append(themes, go);
     MEMORY_LEVELS.forEach((lvl, i) => {
       const b = document.createElement("button");
-      b.className = "level-btn mem";
+      b.className = "level-btn mem" + (i === mine ? " mine" : "");
       const minis = document.createElement("div");
       minis.className = "minis";
       minis.style.gridTemplateColumns = `repeat(${lvl.cols}, 1fr)`;
@@ -135,7 +220,9 @@
   function memoryGame(levelIndex) {
     const lvl = MEMORY_LEVELS[levelIndex];
     area.innerHTML = "";
-    const pics = shuffle(CARD_PICTURES.slice()).slice(0, lvl.cards / 2);
+    const pics = shuffle(CARD_THEMES[theme()].slice()).slice(0, lvl.cards / 2);
+    let tries = 0;
+    startTimer();
     const deck = shuffle(pics.concat(pics));
     const grid = document.createElement("div");
     grid.className = "cards";
@@ -158,6 +245,7 @@
         if (open.length < 2) return;
         const [a, b] = open;
         open = [];
+        tries++;
         if (a.dataset.pic === b.dataset.pic) {
           a.classList.add("matched");
           b.classList.add("matched");
@@ -168,12 +256,22 @@
             burst(r.left + r.width / 2, r.top + r.height / 2, ["✨", "💜", "⭐"], 6);
           }
           if (matched === deck.length) {
-            const next = Math.min(levelIndex + 1, MEMORY_LEVELS.length - 1);
+            const ms = stopTimer();
+            const pairs = lvl.cards / 2;
+            const info = record("memory-" + lvl.cards, "🃏 " + lvl.cards, ms, tries);
+            // move her level up when she finds the pairs with few wrong turns,
+            // down when it was very hard
+            const mine = getLevel("memory", MEMORY_LEVELS.length - 1);
+            let level = mine;
+            if (levelIndex >= mine && tries <= pairs * 1.5 + 1) level = Math.min(levelIndex + 1, MEMORY_LEVELS.length - 1);
+            else if (levelIndex === mine && tries > pairs * 3) level = Math.max(levelIndex - 1, 0);
+            setLevel("memory", level);
+            info.levelUp = level > mine;
             celebrate([
               ["🔁", "Play again", () => memoryGame(levelIndex)],
-              ["➡️", "Bigger game", () => memoryGame(next)],
+              ["▶️", "Next game", () => memoryGame(level)],
               ["🃏", "Choose a game", memoryMenu],
-            ]);
+            ], info);
           }
         } else {
           busy = true;
@@ -207,15 +305,19 @@
   // =====================================================================
   const MAZES = [
     { cols: 3, rows: 3, who: "🦄", goal: "🌈" },
-    { cols: 4, rows: 3, who: "🧜‍♀️", goal: "🐚" },
+    { cols: 4, rows: 3, who: "🚗", goal: "🏁" },
     { cols: 4, rows: 4, who: "🧚‍♀️", goal: "🌸" },
-    { cols: 5, rows: 4, who: "🐰", goal: "🥕" },
+    { cols: 5, rows: 4, who: "🚒", goal: "🔥" },
     { cols: 6, rows: 4, who: "🐝", goal: "🌻" },
-    { cols: 6, rows: 5, who: "🐶", goal: "🦴" },
+    { cols: 6, rows: 5, who: "🚂", goal: "🚉" },
     { cols: 7, rows: 5, who: "👸", goal: "🏰" },
-    { cols: 8, rows: 6, who: "🦄", goal: "👑" },
+    { cols: 8, rows: 6, who: "🚀", goal: "🌙" },
+    { cols: 9, rows: 6, who: "🐶", goal: "🦴" },
+    { cols: 10, rows: 7, who: "🚓", goal: "🏠" },
+    { cols: 11, rows: 7, who: "🧜‍♀️", goal: "🐚" },
+    { cols: 12, rows: 8, who: "🦄", goal: "👑" },
   ];
-  const done = () => JSON.parse(localStorage.getItem("mazes-done") || "[]");
+  const done = () => { try { return JSON.parse(localStorage.getItem("mazes-done2") || "[]"); } catch (e) { return []; } };
 
   function mazeMenu() {
     show();
@@ -224,9 +326,15 @@
     const wrap = document.createElement("div");
     wrap.className = "level-pick mazes";
     const finished = done();
+    const mine = getLevel("maze", MAZES.length - 1);
+    const go = document.createElement("button");
+    go.className = "level-btn maze play-mine";
+    go.innerHTML = `<span class="who">▶️</span><span class="num">${mine + 1}</span>`;
+    go.addEventListener("click", () => mazeGame(mine));
+    wrap.append(go);
     MAZES.forEach((m, i) => {
       const b = document.createElement("button");
-      b.className = "level-btn maze";
+      b.className = "level-btn maze" + (i === mine ? " mine" : "");
       b.innerHTML = `<span class="who"></span><span class="num">${i + 1}</span><span class="star">${finished.includes(i) ? "⭐" : ""}</span>`;
       b.querySelector(".who").textContent = m.who + " " + m.goal;
       b.addEventListener("click", () => mazeGame(i));
@@ -284,6 +392,7 @@
     let path = [[0, 0]]; // cells walked through, start to where she is now
     let won = false;
     let geo = null;
+    let started = false; // the stopwatch starts on her first touch
 
     function layout() {
       const r = area.getBoundingClientRect();
@@ -379,6 +488,7 @@
       if (won || !geo) return;
       if (e.type === "pointermove" && e.buttons === 0 && e.pointerType === "mouse") return;
       e.preventDefault();
+      if (!started) { started = true; startTimer(); }
       const r = canvas.getBoundingClientRect();
       const tx = Math.floor((e.clientX - r.left - geo.ox) / geo.cell);
       const ty = Math.floor((e.clientY - r.top - geo.oy) / geo.cell);
@@ -389,14 +499,26 @@
       const [x, y] = path[path.length - 1];
       if (x === m.cols - 1 && y === m.rows - 1) {
         won = true;
+        const ms = stopTimer();
         const list = done();
-        if (!list.includes(index)) localStorage.setItem("mazes-done", JSON.stringify(list.concat(index)));
-        const next = (index + 1) % MAZES.length;
+        if (!list.includes(index)) localStorage.setItem("mazes-done2", JSON.stringify(list.concat(index)));
+        const info = record("maze-" + (index + 1), "🌀 " + (index + 1) + " " + m.who, ms);
+        // quick finish: jump ahead; steady finish: next maze; very slow: stay
+        const cells = m.cols * m.rows, secs = ms / 1000;
+        const mine = getLevel("maze", MAZES.length - 1);
+        let level = mine;
+        if (index >= mine) {
+          const step = secs < cells * 0.8 ? 2 : secs < cells * 3 ? 1 : 0;
+          level = Math.min(index + step, MAZES.length - 1);
+        }
+        setLevel("maze", Math.max(level, mine));
+        info.levelUp = level > mine;
+        const next = Math.min(Math.max(level, index + 1), MAZES.length - 1);
         celebrate([
           ["🔁", "New maze", () => mazeGame(index)],
           ["➡️", "Next maze", () => mazeGame(next)],
           ["🌀", "Choose a maze", mazeMenu],
-        ]);
+        ], info);
       }
     }
     canvas.addEventListener("pointerdown", (e) => {
@@ -413,6 +535,7 @@
   // shared with play.js (bubble pop, dress up)
   window.GAME_KIT = {
     show, burst, celebrate, chime, area, EMOJI_FONT, shuffle,
+    startTimer, stopTimer, hideTimer, record, getLevel, setLevel, fmt, loadStats,
     onResize(fn) { resizeHandler = fn; window.addEventListener("resize", onResize); },
     stopTimers: [], // functions to call when leaving a game
   };

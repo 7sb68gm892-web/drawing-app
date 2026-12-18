@@ -2,7 +2,10 @@
   --sw: clamp(32px, calc((100vh - 210px) / 11 - 6px), 52px);
   --pink: #ff8cc6;
   --purple: #b77dff;
-  --btn: 68px;
+  /* Toolbar buttons shrink to fit the screen height, so all ten (down to
+     🗑️ at the bottom) always fit, also in the Home Screen app, which is
+     taller than Safari but has the clock and home bar to stay clear of. */
+  --btn: clamp(40px, calc((100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 120px) / 10), 68px);
 }
 
 * { box-sizing: border-box; }
@@ -117,7 +120,10 @@ button {
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
-.tools { width: calc(var(--btn) + 20px); flex: none; }
+.tools { width: calc(var(--btn) + 20px); flex: none; overflow-y: auto; overflow-x: hidden; }
+@supports (height: 100dvh) {
+  :root { --btn: clamp(40px, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 120px) / 10), 68px); }
+}
 .palette { width: 140px; flex: none; }
 .spacer { flex: 1; min-height: 4px; min-width: 4px; }
 
@@ -125,9 +131,9 @@ button {
   width: var(--btn);
   height: var(--btn);
   flex: none;
-  font-size: 38px;
+  font-size: calc(var(--btn) * .56);
   line-height: 1;
-  border-radius: 20px;
+  border-radius: calc(var(--btn) * .29);
   background: #fff;
   box-shadow: 0 4px 0 #e9b6dc;
   transition: transform .1s, background .15s;
@@ -262,13 +268,9 @@ button {
 }
 
 /* Short screens (landscape iPad mini etc.): squeeze buttons a little */
-@media (orientation: landscape) and (max-height: 760px) {
-  :root { --btn: 60px; }
-  .btn { font-size: 32px; }
-}
-@media (orientation: landscape) and (max-height: 640px) {
-  :root { --btn: 50px; }
-  .btn { font-size: 26px; border-radius: 14px; }
+@media (orientation: portrait) {
+  :root { --btn: 64px; }
+  .tools { overflow: visible; }
 }
 
 /* ---------- Overlays ---------- */
@@ -298,13 +300,13 @@ button {
 .stickers { width: 100%; }
 .sticker-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   gap: 10px;
   padding-top: 30px;
 }
 .sticker-grid button {
-  font-size: 58px;
-  height: 84px;
+  font-size: 52px;
+  height: 76px;
   border-radius: 20px;
   background: #fff3fa;
 }
@@ -350,7 +352,66 @@ button {
 
 /* ---------- Games ---------- */
 #games { display: flex; flex-direction: column; }
-.games-bar { padding: 10px 12px 0; flex: none; }
+.games-bar { padding: 10px 12px 0; flex: none; display: flex; align-items: center; gap: 16px; }
+.games-bar .btn { --btn: 64px; }
+.game-timer {
+  font-size: 30px;
+  font-weight: 800;
+  color: #8a3fd6;
+  background: #fff;
+  border-radius: 20px;
+  padding: 8px 18px;
+  box-shadow: 0 4px 0 #e9b6dc;
+  font-variant-numeric: tabular-nums;
+}
+.win-time { font-size: 44px; font-weight: 800; color: #8a3fd6; font-variant-numeric: tabular-nums; }
+.win-best { font-size: 34px; font-weight: 800; color: #e0559c; animation: pop .4s ease-out; }
+.theme-row { flex-basis: 100%; display: flex; gap: 18px; justify-content: center; }
+.theme-btn {
+  font-size: 40px;
+  padding: 10px 22px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, .6);
+  box-shadow: 0 4px 0 #e3b2f5;
+}
+.theme-btn.on { background: #fff; box-shadow: 0 0 0 5px #ff6fb8, 0 4px 0 #e3b2f5; }
+.level-btn.mine { box-shadow: 0 0 0 5px #ffd34d, 0 6px 0 #e3b2f5; }
+.play-mine { background: linear-gradient(135deg, #ffe7f5, #efe0ff); }
+.play-mine .lvl { font-size: 40px; margin-left: 10px; }
+.level-btn.mem { padding: 16px; }
+.level-btn.mem .minis { gap: 5px; }
+.level-btn.mem .minis i { width: 26px; height: 34px; border-radius: 7px; }
+
+/* ---------- progress ---------- */
+.progress-view {
+  width: min(980px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  background: rgba(255, 255, 255, .75);
+  border-radius: 26px;
+  padding: 12px 18px;
+  align-self: stretch;
+}
+.pv-empty { font-size: 60px; text-align: center; padding: 60px 0; opacity: .6; }
+.pv-row {
+  display: grid;
+  grid-template-columns: 150px 90px 60px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 2px solid #f1dcff;
+  font-size: 22px;
+}
+.pv-head { font-size: 15px; color: #9a6cc0; font-weight: 700; }
+.pv-name { font-size: 26px; font-weight: 700; color: #6b3aa0; white-space: nowrap; }
+.pv-best { font-weight: 800; color: #e0559c; font-variant-numeric: tabular-nums; }
+.pv-n { color: #8d6aa8; }
+.pv-bars { display: flex; align-items: flex-end; gap: 5px; height: 54px; }
+.pv-bars i { display: block; width: 20px; border-radius: 6px 6px 3px 3px; background: #c9a2ff; }
+.pv-bars i.best { background: #ff8cc6; }
+.pv-bars b { align-self: center; margin-left: 8px; font-size: 18px; color: #6b3aa0; font-variant-numeric: tabular-nums; }
 .game-area {
   position: relative;
   flex: 1;
@@ -363,6 +424,11 @@ button {
 }
 
 .level-pick {
+  max-height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 8px;
   display: flex;
   flex-wrap: wrap;
   gap: 26px;

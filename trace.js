@@ -330,6 +330,9 @@
     { id: "trace-ocean", label: "✏️🐠", trace: true, draw: picturePage("ocean") },
     { id: "trace-mermaid", label: "✏️🧜‍♀️", trace: true, draw: picturePage("mermaid") },
     { id: "trace-fairy", label: "✏️🧚‍♀️", trace: true, draw: picturePage("fairy") },
+    { id: "trace-car", label: "✏️🚗", trace: true, draw: picturePage("car") },
+    { id: "trace-train", label: "✏️🚂", trace: true, draw: picturePage("train") },
+    { id: "trace-firetruck", label: "✏️🚒", trace: true, draw: picturePage("firetruck") },
   ];
 
   // ---------- "How to draw" lessons ----------
@@ -485,6 +488,30 @@
       [circle(400, 190, 52)],
       [circle(400, 118, 20), "M400,98 Q406,78 425,71"],
       ["M380,174 L380,188", "M420,174 L420,188", "M390,202 Q400,211 410,202"],
+    ]),
+    lesson("draw-car", "🚗", [
+      ["M170,420 L170,350 L280,340 L340,250 L520,250 L600,340 L650,350 L650,420 Z"],
+      ["M355,330 L385,275 L445,275 L445,330 Z", "M470,330 L470,275 L515,275 L565,330 Z"],
+      [circle(280, 425, 50), circle(540, 425, 50)],
+      [circle(280, 425, 18), circle(540, 425, 18)],
+      ["M458,345 L458,410", circle(630, 375, 12)],
+      ["M100,478 L720,478"],
+    ]),
+    lesson("draw-train", "🚂", [
+      [rect(400, 220, 120, 190)],
+      ["M400,290 L240,290 C215,290 205,320 205,350 C205,380 215,410 240,410 L400,410"],
+      ["M255,290 L255,220 L235,190 L315,190 L295,220 L295,290"],
+      [rect(425, 250, 70, 60), rect(385, 200, 150, 20)],
+      [circle(270, 430, 36), circle(350, 430, 36), circle(460, 425, 42)],
+      [cloud(310, 140, 45), cloud(420, 85, 55), "M150,475 L620,475"],
+    ]),
+    lesson("draw-firetruck", "🚒", [
+      [rect(170, 300, 300, 130)],
+      ["M470,430 L470,240 L570,240 L630,320 L630,430 L470,430"],
+      ["M490,260 L560,260 L605,320 L490,320 Z"],
+      [rect(180, 265, 300, 26), "M230,265 L230,291", "M280,265 L280,291", "M330,265 L330,291", "M380,265 L380,291", "M430,265 L430,291"],
+      [circle(250, 435, 45), circle(560, 435, 45)],
+      ["M500,240 L500,222 C500,206 530,206 530,222 L530,240", circle(390, 365, 30)],
     ]),
   ];
 

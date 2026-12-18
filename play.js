@@ -29,7 +29,7 @@
   const BUBBLE_COLORS = [
     ["#ff4d6d"], ["#ff9f1c"], ["#ffd60a"], ["#4cd964"], ["#3b8bff"], ["#a259ff"], ["#ff7ac8"],
   ].map((c) => c[0]);
-  const BUBBLE_PICS = ["🦄", "🦋", "⭐", "💖", "🌸", "🐠", "🐱", "🐰", "🍓", "🌈", "🧁", "👑", "🐶", "🦕", ""];
+  const BUBBLE_PICS = ["🦄", "🦋", "⭐", "💖", "🌸", "🐠", "🐱", "🐰", "🍓", "🌈", "🧁", "👑", "🐶", "🦕", "🚗", "🚒", "🚂", "🚀", "🚓", "🚁", ""];
   const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
   function bubbleMenu() {
@@ -70,6 +70,15 @@
     let popped = 0;
     let running = true;
     const bubbles = [];
+    // her level for this kind of game: faster bubbles, more of them,
+    // and fewer of the right one as she gets better
+    const MAX_LEVEL = 8;
+    const levelKey = "bubbles-" + mode;
+    const level = mode === "free" ? 0 : K.getLevel(levelKey, MAX_LEVEL);
+    const maxBubbles = 9 + Math.floor(level / 2);
+    const rightChance = Math.max(0.3, 0.45 - level * 0.02);
+    const speedK = () => (1 + level * 0.12) * (mode === "free" ? 1 + Math.min(popped / 60, 0.8) : Math.pow(1.08, rounds));
+    if (mode !== "free") K.startTimer();
 
     function newTarget() {
       if (mode === "color") target = pick(BUBBLE_COLORS.filter((c) => c !== target));
@@ -94,9 +103,9 @@
     }
 
     function spawn() {
-      if (!running || bubbles.length >= 9) return;
+      if (!running || bubbles.length >= maxBubbles) return;
       const r = field.getBoundingClientRect();
-      const size = 90 + Math.random() * 60;
+      const size = 90 - level * 3 + Math.random() * 60;
       const el = document.createElement("button");
       el.className = "bubble";
       el.style.width = el.style.height = size + "px";
@@ -106,10 +115,10 @@
         el.textContent = pick(BUBBLE_PICS);
         el.style.fontSize = size * 0.45 + "px";
       } else if (mode === "color") {
-        value = Math.random() < 0.45 ? target : pick(BUBBLE_COLORS);
+        value = Math.random() < rightChance ? target : pick(BUBBLE_COLORS);
         bubbleStyle(el, value);
       } else {
-        value = Math.random() < 0.45 ? target : pick(LETTERS);
+        value = Math.random() < rightChance ? target : pick(LETTERS);
         bubbleStyle(el, pick(BUBBLE_COLORS));
         el.textContent = value;
         el.style.fontSize = size * 0.45 + "px";
@@ -118,7 +127,7 @@
         el, value, size,
         x: Math.random() * Math.max(10, r.width - size),
         y: r.height + 10,
-        speed: 55 + Math.random() * 45, // pixels per second
+        speed: (55 + Math.random() * 45) * speedK(), // pixels per second
         phase: Math.random() * 6,
       };
       el.addEventListener("pointerdown", (e) => { e.preventDefault(); tap(b); });
@@ -158,10 +167,15 @@
         rounds++;
         if (rounds >= 3) {
           running = false;
+          const ms = K.stopTimer();
+          const info = K.record(levelKey + "-" + (level + 1), (mode === "color" ? "🫧 🎨 " : "🫧 ABC ") + (level + 1), ms);
+          const next = ms < 40000 ? Math.min(level + 1, MAX_LEVEL) : ms > 90000 ? Math.max(level - 1, 0) : level;
+          K.setLevel(levelKey, next);
+          info.levelUp = next > level;
           K.celebrate([
             ["🔁", "Play again", () => bubbleGame(mode)],
             ["🫧", "Choose a game", bubbleMenu],
-          ]);
+          ], info);
         } else {
           K.chime([523, 659, 784, 1047], 0.1);
           setTimeout(newTarget, 400);
@@ -185,7 +199,7 @@
       raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);
-    const spawner = setInterval(spawn, 750);
+    const spawner = setInterval(spawn, 750 - level * 35);
     K.stopTimers.push(() => { cancelAnimationFrame(raf); clearInterval(spawner); running = false; });
     newTarget();
     spawn();
@@ -641,6 +655,62 @@
     update();
   }
 
+  // =====================================================================
+  // Progress: best times and recent times for each game and level
+  // =====================================================================
+  function progressView() {
+    K.show();
+    area.innerHTML = "";
+    const stats = K.loadStats();
+    const order = (k) => (k.startsWith("memory") ? 0 : k.startsWith("maze") ? 1 : 2);
+    const keys = Object.keys(stats).filter((k) => stats[k].runs && stats[k].runs.length)
+      .sort((a, b) => order(a) - order(b) || a.localeCompare(b, undefined, { numeric: true }));
+    const box = document.createElement("div");
+    box.className = "progress-view";
+    if (!keys.length) {
+      box.innerHTML = '<div class="pv-empty">⏱️ 🃏 🌀 🫧</div>';
+      area.append(box);
+      return;
+    }
+    const head = document.createElement("div");
+    head.className = "pv-row pv-head";
+    head.innerHTML = "<span></span><span>🏆 best</span><span>plays</span><span>last times (shorter bar = faster)</span>";
+    box.append(head);
+    for (const k of keys) {
+      const { label, runs } = stats[k];
+      const times = runs.map((r) => r.ms);
+      const best = Math.min(...times);
+      const recent = runs.slice(-12);
+      const top = Math.max(...recent.map((r) => r.ms));
+      const row = document.createElement("div");
+      row.className = "pv-row";
+      const name = document.createElement("span");
+      name.className = "pv-name";
+      name.textContent = label;
+      const b = document.createElement("span");
+      b.className = "pv-best";
+      b.textContent = K.fmt(best);
+      const n = document.createElement("span");
+      n.className = "pv-n";
+      n.textContent = runs.length;
+      const bars = document.createElement("span");
+      bars.className = "pv-bars";
+      recent.forEach((r, i) => {
+        const bar = document.createElement("i");
+        bar.style.height = Math.max(8, (r.ms / top) * 100) + "%";
+        if (r.ms === best) bar.className = "best";
+        bar.title = K.fmt(r.ms) + " · " + new Date(r.d).toLocaleDateString();
+        bars.append(bar);
+      });
+      const last = document.createElement("b");
+      last.textContent = K.fmt(recent[recent.length - 1].ms);
+      bars.append(last);
+      row.append(name, b, n, bars);
+      box.append(row);
+    }
+    area.append(box);
+  }
+
   // ---------- home screen tiles ----------
   window.GAMES.push(
     {
@@ -683,6 +753,27 @@
         const img = new Image();
         img.onload = () => ctx.drawImage(img, (w - h * 0.8) / 2, 0, h * 0.8, h);
         img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgDoc(PRINCESS, Object.assign({}, PRINCESS.defaults, { wings: "fairy" }), 400, 500));
+      },
+    },
+    {
+      id: "game-progress",
+      label: "📈 ⏱️",
+      open: progressView,
+      thumb(ctx, w, h) {
+        const hs = [0.85, 0.7, 0.75, 0.55, 0.5, 0.38, 0.3];
+        const bw = w / (hs.length * 1.6), base = h * 0.82;
+        hs.forEach((v, i) => {
+          const x = (w - hs.length * bw * 1.6) / 2 + i * bw * 1.6 + bw * 0.3;
+          ctx.fillStyle = `hsl(${280 - i * 30}, 85%, 68%)`;
+          ctx.beginPath();
+          const bh = v * h * 0.62;
+          if (ctx.roundRect) ctx.roundRect(x, base - bh, bw, bh, 10); else ctx.rect(x, base - bh, bw, bh);
+          ctx.fill();
+        });
+        ctx.font = `${Math.floor(h * 0.22)}px ${K.EMOJI_FONT}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("🏆", w * 0.82, h * 0.2);
       },
     }
   );
