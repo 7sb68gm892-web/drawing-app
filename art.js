@@ -45,7 +45,7 @@
     const t = times();
     const out = [];
     for (const key of keys) {
-      if (typeof key !== "string" || key.startsWith("story-") || key.startsWith("audio-")) continue;
+      if (typeof key !== "string" || key.startsWith("story-") || key.startsWith("audio-") || key.startsWith("lines-")) continue;
       if (key.startsWith("archive-")) {
         const [, ts, ...rest] = key.split("-");
         out.push({ key, archived: true, pageId: rest.join("-"), t: Number(ts) || 0 });
@@ -72,6 +72,7 @@
     x.drawImage(img, 0, 0, w, h);
     if (!item.archived) {
       const page = S.findPage(item.pageId);
+      if (page && page.ready) await page.ready;
       if (page) {
         const step = page.lesson ? Number(localStorage.getItem("step-" + page.id)) || 0 : undefined;
         window.renderPage(x, page, w, h, step);

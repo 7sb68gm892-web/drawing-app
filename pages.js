@@ -53,6 +53,11 @@
     }
     p.f(circle(x, y, r * 0.5));
   }
+  // a dog bone centred on cx, cy
+  function bone(cx, cy) {
+    const pts = "M-55,-12 L55,-12 C55,-35 90,-35 88,-15 C105,-13 105,15 86,15 C88,33 55,33 55,12 L-55,12 C-55,33 -88,33 -86,15 C-105,15 -105,-13 -88,-15 C-90,-35 -55,-35 -55,-12 Z";
+    return pts.replace(/(-?[\d.]+),(-?[\d.]+)/g, (m, x, y) => `${cx + Number(x)},${cy + Number(y)}`);
+  }
   function paw(p, x, y) {
     p.f(ellipse(x, y + 8, 24, 20));
     p.f(circle(x - 26, y - 18, 10));
@@ -293,6 +298,42 @@
         p.s("M300,402 L192,410");
         p.s("M500,385 L604,368");
         p.s("M500,402 L608,410");
+      },
+    },
+    {
+      id: "dog",
+      label: "🐶",
+      draw(p) {
+        p.f(heart(100, 100, 32));
+        p.f(star(700, 90, 36));
+        p.f(sparkle(730, 300, 24));
+        paw(p, 690, 510);
+        // a bone
+        p.f(bone(125, 535));
+        // floppy ears
+        p.f("M300,215 C205,185 150,300 178,410 C192,470 258,465 272,405 L305,300 Z");
+        p.f("M500,215 C595,185 650,300 622,410 C608,470 542,465 528,405 L495,300 Z");
+        // collar and tag
+        p.f("M290,440 Q400,505 510,440 L518,468 Q400,535 282,468 Z");
+        p.f(circle(400, 520, 18));
+        // head
+        p.f(ellipse(400, 320, 165, 150));
+        // a patch round one eye
+        p.f(ellipse(468, 296, 58, 50));
+        // eyes
+        p.f(ellipse(335, 300, 26, 32));
+        p.f(ellipse(465, 300, 26, 32));
+        p.f(ellipse(340, 308, 12, 17));
+        p.f(ellipse(470, 308, 12, 17));
+        p.f(circle(330, 290, 6));
+        p.f(circle(460, 290, 6));
+        // muzzle, nose, mouth and tongue
+        p.f(ellipse(400, 390, 82, 58));
+        p.f("M372,362 C372,343 428,343 428,362 C428,378 400,390 400,390 C400,390 372,378 372,362 Z");
+        p.f("M384,420 Q384,452 400,452 Q416,452 416,420 Z");
+        p.s("M400,390 L400,412");
+        p.s("M400,412 Q380,432 356,416");
+        p.s("M400,412 Q420,432 444,416");
       },
     },
     {
@@ -724,6 +765,10 @@
         if (opts && opts.start) startDots(d);
       },
       // a picture emoji (tracing pages only)
+      // a grown-up's own drawing (its lines are the outlines)
+      image(img) {
+        if (img) ctx.drawImage(img, 0, 0, 800, 600);
+      },
       emoji(e, x, y, size) {
         ctx.save();
         ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;

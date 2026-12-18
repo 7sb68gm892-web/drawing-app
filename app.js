@@ -140,7 +140,24 @@
     try { return JSON.parse(localStorage.getItem("custom-traces")) || []; } catch (e) { return []; }
   };
   const customPages = () => customTraces().map((c) => window.makeTracePage(c.text, c.id)).filter(Boolean);
-  const ALL_PAGES = () => window.COLORING_PAGES.concat(window.TRACE_PAGES, customPages(), window.LESSON_PAGES);
+  // 🖍️ coloring pages a grown-up drew: [{ id, name }], lines kept in the store as "lines-<id>"
+  const ownList = () => {
+    try { return JSON.parse(localStorage.getItem("own-pages")) || []; } catch (e) { return []; }
+  };
+  const ownCache = new Map(); // id -> page
+  function ownPage(o) {
+    let pg = ownCache.get(o.id);
+    if (!pg || pg.version !== o.v) {
+      pg = { id: o.id, label: o.name || "🖍️", own: true, version: o.v, img: null };
+      pg.ready = store.get("lines-" + o.id).then(blobToImage).then((img) => { pg.img = img; });
+      pg.draw = (p) => p.image(pg.img);
+      ownCache.set(o.id, pg);
+    }
+    return pg;
+  }
+  const ownPages = () => ownList().map(ownPage);
+  ownPages(); // start loading them now
+  const ALL_PAGES = () => window.COLORING_PAGES.concat(ownPages(), window.TRACE_PAGES, customPages(), window.LESSON_PAGES);
 
   // The home screen shows one big tile per kind of thing (Color, How to draw,
   // Trace, Games). Tapping one shows everything inside it, with a ⬅️ back.
@@ -151,7 +168,10 @@
   const isLetter = (id) => /^(abc|lower|words|123|6789)/.test(id);
   const CATEGORIES = [
     { id: "color", label: "🎨 Color", cover: () => ({ page: window.COLORING_PAGES.find((p) => p.id === "unicorn") }),
-      groups: () => [["", [{ id: "blank", label: "🖍️ 📄", page: null }].concat(window.COLORING_PAGES.map(item))]] },
+      groups: () => [
+        ["", [{ id: "blank", label: "🖍️ 📄", page: null }].concat(window.COLORING_PAGES.map(item))],
+        ["✏️ Drawn by a grown-up", [{ id: "own-make", label: "➕ Grown-up draws", page: null, ownMake: true }].concat(ownPages().map(item))],
+      ] },
     { id: "lessons", label: "🖍️ How to draw", cover: () => ({ page: window.LESSON_PAGES.find((p) => p.id === "draw-flower") }),
       groups: () => [["", window.LESSON_PAGES.map(item)]] },
     { id: "trace", label: "✏️ Trace", cover: () => ({ page: window.TRACE_PAGES.find((p) => p.id === "trace-name") }),
@@ -220,8 +240,8 @@
         tiles.append(sh);
       }
       for (const entry of entries) {
-        const open = entry.make ? () => makeTraceSheet() : entry.game ? () => entry.game.open() : () => openPage(entry.id);
-        tiles.append(makeTile(entry, open, entry.make ? " make" : ""));
+        const open = entry.make ? () => makeTraceSheet() : entry.ownMake ? () => ownPagesSheet() : entry.game ? () => entry.game.open() : () => openPage(entry.id);
+        tiles.append(makeTile(entry, open, entry.make || entry.ownMake ? " make" : ""));
       }
     }
   }
@@ -317,6 +337,235 @@
     document.body.append(sheet);
   }
 
+  function drawOwnMakeThumb(ctx, w, h) {
+    ctx.save();
+    ctx.strokeStyle = "#2b2b2b";
+    ctx.lineWidth = h * 0.025;
+    ctx.lineCap = "round";
+    ctx.beginPath(); // a little house drawn by hand
+    ctx.moveTo(w * 0.3, h * 0.8); ctx.lineTo(w * 0.3, h * 0.45); ctx.lineTo(w * 0.5, h * 0.22);
+    ctx.lineTo(w * 0.7, h * 0.45); ctx.lineTo(w * 0.7, h * 0.8); ctx.closePath();
+    ctx.stroke();
+    ctx.font = `${Math.floor(h * 0.28)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    ctx.fillText("✏️", w * 0.66, h * 0.32);
+    ctx.restore();
+  }
+
+  // the list of a grown-up's pages, with a button to draw a new one
+  function ownPagesSheet() {
+    if (!ownList().length) { ownEditor(null); return; }
+    const sheet = document.createElement("div");
+    sheet.className = "overlay";
+    const box = document.createElement("div");
+    box.className = "sheet players-sheet make-sheet";
+    sheet.append(box);
+    function draw() {
+      box.innerHTML = "";
+      const h = document.createElement("h3");
+      h.textContent = "🖍️ Your coloring pages";
+      const add = document.createElement("button");
+      add.className = "own-new";
+      add.textContent = "✏️ Draw a new page";
+      add.addEventListener("click", () => { sheet.remove(); ownEditor(null); });
+      const list = document.createElement("div");
+      list.className = "ps-list";
+      for (const o of ownList()) {
+        const r = document.createElement("div");
+        r.className = "ps-row";
+        const c = document.createElement("canvas");
+        c.width = 120; c.height = 90; c.className = "own-mini";
+        const pg = ownPage(o);
+        pg.ready.then(() => { const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 120, 90); window.renderPage(x, pg, 120, 90); });
+        const n = document.createElement("span");
+        n.textContent = o.name || "🖍️";
+        const edit = document.createElement("button");
+        edit.className = "btn";
+        edit.textContent = "✏️";
+        edit.setAttribute("aria-label", "Change " + (o.name || "page"));
+        edit.addEventListener("click", () => { sheet.remove(); ownEditor(o); });
+        const del = document.createElement("button");
+        del.className = "btn";
+        del.textContent = "🗑️";
+        del.setAttribute("aria-label", "Delete " + (o.name || "page"));
+        del.addEventListener("click", () => {
+          if (!confirm("Delete this coloring page? Coloring done on it is deleted too.")) return;
+          localStorage.setItem("own-pages", JSON.stringify(ownList().filter((x) => x.id !== o.id)));
+          store.del("lines-" + o.id);
+          store.del(o.id);
+          ownCache.delete(o.id);
+          if (!ownList().length) { sheet.remove(); buildMenu(); return; }
+          draw();
+        });
+        r.append(c, n, edit, del);
+        list.append(r);
+      }
+      const close = document.createElement("button");
+      close.className = "btn close";
+      close.textContent = "✅";
+      close.setAttribute("aria-label", "Done");
+      close.addEventListener("click", () => { sheet.remove(); buildMenu(); });
+      box.append(h, add, list, close);
+    }
+    draw();
+    document.body.append(sheet);
+  }
+
+  // a grown-up draws outlines; they become a coloring page (o = the page to change, or null)
+  function ownEditor(o) {
+    const ed = document.createElement("div");
+    ed.className = "own-editor";
+    const bar = document.createElement("div");
+    bar.className = "own-bar";
+    const mk = (text, label, cls) => {
+      const b = document.createElement("button");
+      b.className = "btn" + (cls ? " " + cls : "");
+      b.textContent = text;
+      b.setAttribute("aria-label", label);
+      return b;
+    };
+    const cancel = mk("❌", "Close without saving");
+    const name = document.createElement("input");
+    name.type = "text";
+    name.maxLength = 16;
+    name.placeholder = "Name (you can skip this)";
+    name.value = o ? o.name || "" : "";
+    name.autocomplete = "off";
+    const save = mk("✅", "Save the page");
+    bar.append(cancel, name, save);
+    const tools = document.createElement("div");
+    tools.className = "own-tools";
+    const thin = mk("✏️", "Thin pen", "on");
+    const thick = mk("🖊️", "Thick pen");
+    const rub = mk("🧽", "Eraser");
+    const undo = mk("↩️", "Undo");
+    const clear = mk("🗑️", "Start again");
+    const photo = mk("📷", "Trace over a photo");
+    const file = document.createElement("input");
+    file.type = "file";
+    file.accept = "image/*";
+    file.hidden = true;
+    tools.append(thin, thick, rub, undo, clear, photo, file);
+    const stage = document.createElement("div");
+    stage.className = "own-stage";
+    const under = document.createElement("canvas"); // a photo to trace over (not saved)
+    const cv = document.createElement("canvas");
+    under.width = cv.width = W;
+    under.height = cv.height = H;
+    under.className = "own-under";
+    cv.className = "own-canvas";
+    stage.append(under, cv);
+    const tip = document.createElement("p");
+    tip.className = "own-tip";
+    tip.textContent = "Draw the outlines. Close up each shape so the paint bucket stays inside.";
+    const main = document.createElement("div");
+    main.className = "own-main";
+    main.append(stage, tip);
+    ed.append(bar, tools, main);
+    document.body.append(ed);
+    const x = cv.getContext("2d");
+    x.lineCap = x.lineJoin = "round";
+    const k = W / 800; // pen sizes are on the 800 x 600 page, like the built-in pages
+    let width = 7 * k, erasing = false;
+    const undos = [];
+    let dirty = false;
+    if (o) ownPage(o).ready.then(() => { const img = ownPage(o).img; if (img) x.drawImage(img, 0, 0, W, H); });
+
+    const pick = (b, w, er) => {
+      [thin, thick, rub].forEach((t) => t.classList.toggle("on", t === b));
+      width = w * k;
+      erasing = er;
+    };
+    thin.addEventListener("click", () => pick(thin, 7, false));
+    thick.addEventListener("click", () => pick(thick, 14, false));
+    rub.addEventListener("click", () => pick(rub, 36, true));
+    undo.addEventListener("click", () => { if (undos.length) x.putImageData(undos.pop(), 0, 0); });
+    clear.addEventListener("click", () => {
+      undos.push(x.getImageData(0, 0, W, H));
+      x.clearRect(0, 0, W, H);
+    });
+    photo.addEventListener("click", () => file.click());
+    file.addEventListener("change", () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      blobToImage(f).then((img) => {
+        if (!img) return;
+        const u = under.getContext("2d");
+        u.clearRect(0, 0, W, H);
+        const sc = Math.min(W / img.width, H / img.height);
+        u.drawImage(img, (W - img.width * sc) / 2, (H - img.height * sc) / 2, img.width * sc, img.height * sc);
+        under.classList.add("on");
+      });
+    });
+
+    let last = null, mid = null;
+    const pos = (e) => {
+      const r = cv.getBoundingClientRect();
+      return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+    };
+    const ink = () => {
+      x.globalCompositeOperation = erasing ? "destination-out" : "source-over";
+      x.strokeStyle = "#2b2b2b";
+      x.fillStyle = "#2b2b2b";
+      x.lineWidth = width;
+    };
+    cv.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      cv.setPointerCapture(e.pointerId);
+      undos.push(x.getImageData(0, 0, W, H));
+      if (undos.length > 25) undos.shift();
+      dirty = true;
+      last = mid = pos(e);
+      ink();
+      x.beginPath();
+      x.arc(last.x, last.y, width / 2, 0, Math.PI * 2);
+      x.fill();
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!last) return;
+      const p = pos(e);
+      const m = { x: (last.x + p.x) / 2, y: (last.y + p.y) / 2 };
+      ink();
+      x.beginPath();
+      x.moveTo(mid.x, mid.y);
+      x.quadraticCurveTo(last.x, last.y, m.x, m.y);
+      x.stroke();
+      last = p;
+      mid = m;
+    });
+    const end = () => {
+      if (!last) return;
+      ink();
+      x.beginPath();
+      x.moveTo(mid.x, mid.y);
+      x.lineTo(last.x, last.y);
+      x.stroke();
+      x.globalCompositeOperation = "source-over";
+      last = null;
+    };
+    cv.addEventListener("pointerup", end);
+    cv.addEventListener("pointercancel", end);
+
+    const close = () => { ed.remove(); buildMenu(); };
+    cancel.addEventListener("click", () => {
+      if (dirty && !confirm("Close without saving?")) return;
+      close();
+    });
+    save.addEventListener("click", () => {
+      cv.toBlob((blob) => {
+        if (!blob) return;
+        const id = o ? o.id : "own-" + Date.now();
+        store.put("lines-" + id, blob).then(() => {
+          const entry = { id, name: name.value.trim(), v: Date.now() };
+          const list = ownList().filter((q) => q.id !== id);
+          localStorage.setItem("own-pages", JSON.stringify(o ? ownList().map((q) => (q.id === id ? entry : q)) : [entry].concat(list)));
+          ed.remove();
+          buildMenu();
+          openPage(id);
+        });
+      }, "image/png");
+    });
+  }
+
   function openCategory(id) {
     menuCat = id;
     // so the Android back button/gesture goes back to the big tiles
@@ -341,7 +590,8 @@
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, c.width, c.height);
     if (entry.game) return entry.game.thumb(ctx, c.width, c.height);
-    store.get(entry.id).then(blobToImage).then((img) => {
+    if (entry.ownMake) return drawOwnMakeThumb(ctx, c.width, c.height);
+    Promise.all([store.get(entry.id).then(blobToImage), entry.page && entry.page.ready]).then(([img]) => {
       if (img) ctx.drawImage(img, 0, 0, c.width, c.height);
       if (entry.page) window.renderPage(ctx, entry.page, c.width, c.height);
     });
@@ -376,6 +626,7 @@
       state.step = saved >= 0 && saved <= state.page.steps.length ? saved : 0;
     }
     renderLines();
+    if (state.page && state.page.ready) state.page.ready.then(() => { if (state.pageId === id) renderLines(); });
     updateLessonNav();
     dctx.clearRect(0, 0, W, H);
     store.get(id).then(blobToImage).then((img) => {

@@ -1004,3 +1004,27 @@ canvas.maze { display: block; touch-action: none; }
   .mix-found { grid-column: 1; grid-row: 4; }
   .mix-bowl { width: min(70vw, 42vh); }
 }
+/* 🖍️ a grown-up draws a coloring page */
+.own-editor { position: fixed; inset: 0; z-index: 70; background: linear-gradient(135deg, #ffd6ec 0%, #e8d4ff 50%, #cfe9ff 100%); display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; gap: 10px; padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); box-sizing: border-box; }
+.own-bar { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; }
+.own-bar .btn, .own-tools .btn { position: static; --btn: 58px; }
+.own-bar input { flex: 1; min-width: 0; font-size: 24px; padding: 10px 14px; border-radius: 16px; border: 3px solid #e3b2f5; font-family: inherit; -webkit-user-select: text; user-select: text; }
+.own-tools { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.own-tools .btn.on { box-shadow: 0 0 0 4px #ff6fb8, 0 4px 0 #e3b2f5; }
+.own-main { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; min-width: 0; gap: 6px; }
+.own-stage { position: relative; width: min(100%, calc((100vh - 130px) * 4 / 3)); aspect-ratio: 4 / 3; background: #fff; border-radius: 18px; box-shadow: 0 8px 24px rgba(120, 40, 160, .2); overflow: hidden; }
+.own-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.own-under { opacity: 0; }
+.own-under.on { opacity: .3; }
+.own-canvas { touch-action: none; cursor: crosshair; }
+.own-tip { margin: 0; font-size: 15px; color: #8a5cc0; text-align: center; }
+.own-new { font-size: 26px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #ff6fb8, #a259ff); border-radius: 20px; padding: 14px; box-shadow: 0 5px 0 #c58ae8; }
+.own-mini { width: 96px; height: 72px; border-radius: 10px; box-shadow: 0 0 0 2px #f1e2ff; flex: none; }
+.make-sheet .ps-row { gap: 10px; }
+.make-sheet .ps-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-height: 500px) {
+  .own-bar .btn, .own-tools .btn { --btn: 46px; }
+  .own-tools { gap: 6px; }
+  .own-tip { display: none; }
+  .own-stage { width: min(100%, calc((100vh - 90px) * 4 / 3)); }
+}
