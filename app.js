@@ -90,6 +90,8 @@
     return {
       get: (key) => run("readonly", (s) => s.get(key)),
       put: (key, blob) => run("readwrite", (s) => s.put(blob, key)),
+      del: (key) => run("readwrite", (s) => s.delete(key)),
+      keys: () => run("readonly", (s) => s.getAllKeys()).then((k) => k || []),
     };
   })();
 
@@ -105,9 +107,18 @@
   }
 
   let saveTimer = null;
+  // when each picture was last changed (for the gallery)
+  function touched(id) {
+    try {
+      const t = JSON.parse(localStorage.getItem("art-times") || "{}");
+      t[id] = Date.now();
+      localStorage.setItem("art-times", JSON.stringify(t));
+    } catch (e) { /* ignore */ }
+  }
   function saveSoon(delay) {
     clearTimeout(saveTimer);
     const id = state.pageId;
+    touched(id);
     saveTimer = setTimeout(() => {
       drawCanvas.toBlob((blob) => blob && store.put(id, blob), "image/png");
     }, delay == null ? 700 : delay);
@@ -145,8 +156,13 @@
         ["🔷 Lines & shapes", traceGroup(isShape)],
         ["🖼️ Pictures", traceGroup((id) => !isName(id) && !isShape(id) && !isLetter(id))],
       ] },
-    { id: "games", label: "🎮 Games", cover: () => ({ game: window.GAMES[0] }),
+    { id: "games", label: "🎮 Games", cover: () => ({ game: window.GAMES[0] }), players: true,
       groups: () => [["", window.GAMES.map((g) => ({ id: g.id, label: g.label, game: g }))]] },
+    { id: "learn", label: "🧠 Learn", cover: () => ({ game: window.LEARN[0] }), players: true,
+      groups: () => [["", window.LEARN.concat(window.GAMES.filter((g) => g.id === "game-progress"))
+        .map((g) => ({ id: g.id, label: g.label, game: g }))]] },
+    { id: "art", label: "🖼️ My art", cover: () => ({ game: { thumb: (ctx, w, h) => window.ART_KIT.coverThumb(ctx, w, h) } }),
+      build: (tiles) => window.ART_KIT.buildGallery(tiles, makeTile) },
   ];
   let menuCat = null; // which category is open (null = the big tiles)
 
@@ -188,7 +204,8 @@
     h.textContent = cat.label;
     bar.append(back, h);
     tiles.append(bar);
-    if (cat.id === "games") tiles.append(window.GAME_KIT.playerPicker(buildMenu));
+    if (cat.players) tiles.append(window.GAME_KIT.playerPicker(buildMenu));
+    if (cat.build) { cat.build(tiles); return; }
     for (const [heading, entries] of cat.groups()) {
       if (heading) {
         const sh = document.createElement("h3");
@@ -218,7 +235,8 @@
     menuCat = history.state && history.state.cat ? history.state.cat : null;
     buildMenu();
   });
-  $("gamesHome").addEventListener("click", () => setTimeout(keepBackStep, 0));
+  // back from a game: redraw the list (new pictures, stories, records) and keep the back step
+  $("gamesHome").addEventListener("click", () => setTimeout(() => { buildMenu(); keepBackStep(); }, 0));
 
   function drawThumb(c, entry) {
     const ctx = c.getContext("2d");
@@ -232,9 +250,13 @@
   }
 
   function showMenu() {
+    stopReading();
     saveNow().then(() => {
       if (updateReady) return location.reload();
       studio.classList.add("hidden");
+      const back = state.onBack;
+      state.onBack = null;
+      if (back) { back(); return; }
       menu.classList.remove("hidden");
       buildMenu();
       keepBackStep();
@@ -242,7 +264,10 @@
   }
 
   // ---------- opening a page ----------
-  function openPage(id) {
+  // onBack (optional): what 🏠 does instead of going to the home screen
+  function openPage(id, onBack) {
+    state.onBack = onBack || null;
+    stopReading();
     state.pageId = id;
     state.page = ALL_PAGES().find((p) => p.id === id) || null;
     undoStack.length = 0;
@@ -262,9 +287,50 @@
     // coloring pages start with the paint bucket; blank and tracing pages with the crayon
     setTool(state.page && !state.page.trace ? "fill" : "pen");
     menu.classList.add("hidden");
+    $("games").classList.add("hidden");
     studio.classList.remove("hidden");
+    $("sayBtn").classList.toggle("hidden", !(state.page && state.page.say));
     fitStage();
   }
+
+  // ---------- 🔊 read the tracing page out loud ----------
+  // page.say = [{ text, x, y, w, h }] (x, y = middle of the thing, on the 800 x 600 page)
+  let reading = 0;
+  function stopReading() {
+    reading++;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    $("sayGlow").classList.add("hidden");
+    $("sayBtn").classList.remove("on");
+  }
+  function readPage() {
+    if ($("sayBtn").classList.contains("on")) { stopReading(); return; }
+    const items = (state.page && state.page.say) || [];
+    stopReading();
+    const run = ++reading;
+    $("sayBtn").classList.add("on");
+    const glow = $("sayGlow");
+    let i = 0;
+    const next = () => {
+      if (run !== reading) return;
+      if (i >= items.length) { stopReading(); return; }
+      const it = items[i++];
+      if (it.x != null) {
+        // the page is drawn in the middle of the stage at this scale
+        const r = stage.getBoundingClientRect();
+        const k = Math.min(r.width / 800, r.height / 600);
+        const ox = (r.width - 800 * k) / 2, oy = (r.height - 600 * k) / 2;
+        const w = (it.w || 120) * k, h = (it.h || 120) * k;
+        glow.style.left = ox + it.x * k - w / 2 + "px";
+        glow.style.top = oy + it.y * k - h / 2 + "px";
+        glow.style.width = w + "px";
+        glow.style.height = h + "px";
+        glow.classList.remove("hidden");
+      } else glow.classList.add("hidden");
+      window.GAME_KIT.say(it.text, () => setTimeout(next, 250));
+    };
+    next();
+  }
+  $("sayBtn").addEventListener("click", readPage);
 
   function renderLines() {
     lctx.clearRect(0, 0, W, H);
@@ -557,6 +623,7 @@
   $("clearBtn").addEventListener("click", () => openSheet("confirmSheet"));
   $("confirmNo").addEventListener("click", () => closeSheet("confirmSheet"));
   $("confirmYes").addEventListener("click", () => {
+    archiveDrawing();
     pushUndo();
     dctx.clearRect(0, 0, W, H);
     saveSoon(0);
@@ -591,6 +658,7 @@
   }
 
   stage.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".say-btn")) return;
     e.preventDefault();
     const isPen = e.pointerType === "pen";
     if (isPen) lastPenTime = Date.now();
@@ -897,6 +965,31 @@
     }
   }
 
+  // Before starting over, keep a copy of the picture in the gallery
+  function isEmpty(ctx, w, h) {
+    const d = ctx.getImageData(0, 0, w, h).data;
+    for (let i = 3; i < d.length; i += 16) if (d[i]) return false;
+    return true;
+  }
+  function archiveDrawing() {
+    const small = document.createElement("canvas");
+    small.width = 400;
+    small.height = 300;
+    const s = small.getContext("2d");
+    s.drawImage(drawCanvas, 0, 0, 400, 300);
+    if (isEmpty(s, 400, 300)) return;
+    const out = document.createElement("canvas");
+    out.width = W / 2;
+    out.height = H / 2;
+    const o = out.getContext("2d");
+    o.fillStyle = "#fff";
+    o.fillRect(0, 0, out.width, out.height);
+    o.drawImage(drawCanvas, 0, 0, out.width, out.height);
+    o.drawImage(lineCanvas, 0, 0, out.width, out.height);
+    const key = "archive-" + Date.now() + "-" + state.pageId;
+    out.toBlob((blob) => blob && store.put(key, blob), "image/png");
+  }
+
   // ---------- save to Photos ----------
   function savePicture() {
     const out = document.createElement("canvas");
@@ -907,7 +1000,9 @@
     o.fillRect(0, 0, W, H);
     o.drawImage(drawCanvas, 0, 0);
     o.drawImage(lineCanvas, 0, 0);
-    const url = out.toDataURL("image/png");
+    shareImage(out.toDataURL("image/png"));
+  }
+  function shareImage(url) {
 
     // Build the file right away (no waiting) so the iPad's share sheet is allowed to open.
     const bin = atob(url.split(",")[1]);
@@ -940,6 +1035,14 @@
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && !studio.classList.contains("hidden")) saveNow();
   });
+
+  // shared with art.js (gallery, puzzles, stories)
+  window.STUDIO = {
+    store, blobToImage, openPage, W, H,
+    findPage: (id) => ALL_PAGES().find((p) => p.id === id) || null,
+    showMenu: () => { $("games").classList.add("hidden"); studio.classList.add("hidden"); menu.classList.remove("hidden"); buildMenu(); keepBackStep(); },
+    saveImage: (dataUrl) => shareImage(dataUrl),
+  };
 
   // ---------- start ----------
   setColor(state.color);

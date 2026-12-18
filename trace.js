@@ -515,6 +515,57 @@
     ]),
   ];
 
+  // ---------- 🔊 what each tracing page says, and what lights up ----------
+  const ABC_WORDS = {
+    A: "apple", B: "butterfly", C: "cat", D: "dog", E: "elephant", F: "fish", G: "grapes", H: "horse",
+    I: "ice cream", J: "juice", K: "kite", L: "lion", M: "moon", N: "nest", O: "octopus", P: "penguin",
+    Q: "queen", R: "rainbow", S: "star", T: "turtle", U: "umbrella", V: "violin", W: "whale", X: "fox",
+    Y: "yo-yo", Z: "zebra",
+  };
+  const ROWS = [175, 370, 565];
+  const spell = (word) => word.toUpperCase().split("").join(", ") + ". " + word + "!";
+  function abcSay(letters) {
+    return letters.split("").map((ch, i) => {
+      const U = ch.toUpperCase();
+      const little = ch !== U ? "Little " : "";
+      const text = U === "X" ? little + "X. Fox ends with X." : `${little}${U}. ${U} is for ${ABC_WORDS[U]}.`;
+      return { text, x: 135 + (i % 3) * 265 + 40, y: ROWS[Math.floor(i / 3)] - 55, w: 240, h: 150 };
+    });
+  }
+  const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+  function numberSay(from, one, many) {
+    const out = [];
+    for (let i = 0; i < 5; i++) {
+      const n = from + i;
+      const count = Array.from({ length: n }, (_, k) => k + 1).join(", ");
+      out.push({ text: `${NUMBER_WORDS[n]}. ${count}. ${NUMBER_WORDS[n]} ${n === 1 ? one : many}!`, x: 95 + i * 152, y: 320, w: 140, h: 560 });
+    }
+    return out;
+  }
+  const PICTURE_NAMES = {
+    butterfly: "butterfly", kitty: "kitty", rainbow: "rainbow", unicorn: "unicorn", castle: "castle", crown: "crown",
+    ocean: "fish", mermaid: "mermaid", fairy: "fairy", car: "car", train: "train", firetruck: "fire truck",
+  };
+  const SAY = {
+    "trace-abc1": abcSay("ABCDEFGHI"), "trace-abc2": abcSay("JKLMNOPQR"), "trace-abc3": abcSay("STUVWXYZ"),
+    "trace-lower1": abcSay("abcdefghi"), "trace-lower2": abcSay("jklmnopqr"), "trace-lower3": abcSay("stuvwxyz"),
+    "trace-123": numberSay(1, "strawberry", "strawberries"),
+    "trace-6789": numberSay(6, "star", "stars"),
+    "trace-words1": [["cat", "Cat"], ["dog", "Dog"], ["sun", "Sun"]].map(([w, W], i) => ({ text: spell(W), x: 470, y: ROWS[i] - 55, w: 620, h: 150 })),
+    "trace-words2": [["Mom", "Mom"], ["Dad", "Dad"], ["love", "Love"]].map(([w, W], i) => ({ text: spell(W), x: 470, y: ROWS[i] - 55, w: 620, h: 150 })),
+  };
+  for (const pg of TRACE_PAGES) {
+    const name = pg.id.startsWith("trace-name") && { "trace-name": "Rhyan", "trace-name-alina": "Alina", "trace-name-ash": "Ash" }[pg.id];
+    const pic = PICTURE_NAMES[pg.id.replace("trace-", "")];
+    if (SAY[pg.id]) pg.say = SAY[pg.id];
+    else if (name) pg.say = [
+      { text: spell(name), x: 400, y: 190, w: 640, h: 200 },
+      { text: "Now you try! Write " + name + " on your own.", x: 400, y: 440, w: 640, h: 170 },
+    ];
+    else if (pic) pg.say = [{ text: `Let's trace the ${pic}! Start at the green dots, and follow the dots.` }];
+    else pg.say = [{ text: "Start at the green dot, and follow the dots!" }];
+  }
+
   window.TRACE_PAGES = TRACE_PAGES;
   window.LESSON_PAGES = LESSON_PAGES;
   window.GLYPHS = GLYPHS;

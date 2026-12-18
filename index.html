@@ -20,7 +20,7 @@
 <section id="menu" class="screen">
   <h1 class="title">✨ Rhyan's Studio ✨</h1>
   <div id="tiles" class="tiles"></div>
-  <p class="version">version 16</p>
+  <p class="version">version 17</p>
 </section>
 
 <!-- Drawing screen -->
@@ -46,6 +46,8 @@
       <button class="btn" id="stepNext" aria-label="Next step">➡️</button>
     </div>
     <div class="stage" id="stage">
+      <div class="say-glow hidden" id="sayGlow"></div>
+      <button class="btn say-btn hidden" id="sayBtn" aria-label="Read it to me">🔊</button>
       <canvas id="drawCanvas"></canvas>
       <canvas id="lineCanvas"></canvas>
     </div>
@@ -104,6 +106,8 @@
 <script src="trace.js"></script>
 <script src="games.js"></script>
 <script src="play.js"></script>
+<script src="learn.js"></script>
+<script src="art.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

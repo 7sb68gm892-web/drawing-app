@@ -12,6 +12,7 @@
 
   function stopAll() { (window.GAME_KIT ? window.GAME_KIT.stopTimers.splice(0) : []).forEach((fn) => fn()); }
   function show() {
+    hush();
     stopAll();
     hideTimer();
     showPlayerChip();
@@ -19,6 +20,7 @@
     screen.classList.remove("hidden");
   }
   function goHome() {
+    hush();
     hideTimer();
     window.removeEventListener("resize", onResize);
     resizeHandler = null;
@@ -237,6 +239,41 @@
       });
     } catch (e) { /* no sound, no problem */ }
   }
+  // ---------- talking, with the voice built into the iPad / Android ----------
+  let voice = null;
+  function pickVoice() {
+    const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+    const en = vs.filter((v) => /^en/i.test(v.lang));
+    voice = en.find((v) => v.localService && /female|samantha|karen|tessa|google us/i.test(v.name)) ||
+      en.find((v) => v.localService) || en[0] || null;
+  }
+  if (window.speechSynthesis) {
+    pickVoice();
+    speechSynthesis.addEventListener && speechSynthesis.addEventListener("voiceschanged", pickVoice);
+  }
+  let sayId = 0;
+  function say(text, onEnd) {
+    const id = ++sayId;
+    let done = false;
+    const finish = () => { if (!done && id === sayId) { done = true; if (onEnd) onEnd(); } };
+    try {
+      const s = window.speechSynthesis;
+      if (!s) { setTimeout(finish, 400 + text.length * 60); return; }
+      s.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) u.voice = voice;
+      u.lang = voice ? voice.lang : "en-US";
+      u.rate = 0.85;
+      u.pitch = 1.1;
+      u.onend = finish;
+      u.onerror = finish;
+      s.speak(u);
+      // in case the device never says it has finished
+      setTimeout(finish, 2500 + text.length * 110);
+    } catch (e) { setTimeout(finish, 600); }
+  }
+  function hush() { sayId++; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
+
   const happySound = () => chime([784, 988, 1175]);
   const winSound = () => chime([523, 659, 784, 1047, 1319], 0.13);
 
@@ -676,7 +713,7 @@
   window.GAME_KIT = {
     show, burst, celebrate, chime, area, EMOJI_FONT, shuffle,
     startTimer, stopTimer, hideTimer, record, getLevel, setLevel, fmt, loadStats,
-    players, currentPlayer, emojiFor, playerPicker,
+    players, currentPlayer, emojiFor, playerPicker, say, hush, happySound,
     onResize(fn) { resizeHandler = fn; window.addEventListener("resize", onResize); },
     stopTimers: [], // functions to call when leaving a game
   };
