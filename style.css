@@ -1064,3 +1064,14 @@ canvas.maze { display: block; touch-action: none; }
   .level-btn.mem .minis i { width: 16px; height: 21px; border-radius: 4px; }
   .theme-label { font-size: 14px; }
 }
+/* bubble pop and dress up: a name and a line under each choice */
+.big-choice.named { flex-direction: column; gap: 4px; height: auto; min-height: 170px; width: 230px; padding: 16px 12px; }
+.big-choice.huge.named { height: auto; width: 230px; }
+.big-choice.named .num { font-size: 26px; font-weight: 800; color: #a54df0; }
+.big-choice.named .cap { font-size: 15px; font-weight: 600; color: #8a5cc0; line-height: 1.25; text-align: center; }
+@media (max-height: 600px) {
+  .big-choice.named { min-height: 0; width: 200px; padding: 10px; font-size: 44px; }
+  .big-choice.huge.named { font-size: 64px; width: 200px; }
+  .big-choice.named .num { font-size: 20px; }
+  .big-choice.named .cap { font-size: 12px; }
+}

@@ -9,13 +9,35 @@
   const shuffle = K.shuffle;
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-  function levelButtons(items) {
+  // head = [title, explanation] for grown-ups; items = [picture, onClick, name, description]
+  function levelButtons(items, head) {
     const wrap = document.createElement("div");
     wrap.className = "level-pick";
-    for (const [content, fn] of items) {
+    if (head) {
+      const h = document.createElement("div");
+      h.className = "lp-head";
+      const b = document.createElement("b");
+      b.textContent = head[0];
+      const t = document.createElement("span");
+      t.textContent = head[1];
+      h.append(b, t);
+      wrap.append(h);
+    }
+    for (const [content, fn, name, cap] of items) {
       const b = document.createElement("button");
-      b.className = "level-btn big-choice";
-      if (typeof content === "string") b.textContent = content; else b.append(content);
+      b.className = "level-btn big-choice" + (name ? " named" : "");
+      const pic = document.createElement("span");
+      pic.className = "pic";
+      if (typeof content === "string") pic.textContent = content; else pic.append(content);
+      b.append(pic);
+      for (const [cls, text] of [["num", name], ["cap", cap]]) {
+        if (!text) continue;
+        const sp = document.createElement("span");
+        sp.className = cls;
+        sp.textContent = text;
+        b.append(sp);
+      }
+      if (name) b.setAttribute("aria-label", name);
       b.addEventListener("click", fn);
       wrap.append(b);
     }
@@ -41,11 +63,13 @@
       i.style.background = c;
       colors.append(i);
     });
+    const who = K.currentPlayer().name;
+    const lvl = (mode) => who + "'s level: " + (K.getLevel("bubbles-" + mode, 8) + 1) + " of 9";
     levelButtons([
-      ["🫧", () => bubbleGame("free")],
-      [colors, () => bubbleGame("color")],
-      ["A B C", () => bubbleGame("letter")],
-    ]);
+      ["🫧", () => bubbleGame("free"), "Free play", "Pop any bubble. No timer, just for fun"],
+      [colors, () => bubbleGame("color"), "Colors", "Pop the color shown at the top. " + lvl("color")],
+      ["A B C", () => bubbleGame("letter"), "Letters", "Pop the letter shown at the top. " + lvl("letter")],
+    ], ["Bubble pop: choose a game", "Colors and Letters are timed, and get faster as " + who + " gets better."]);
   }
 
   function bubbleStyle(el, color) {
@@ -250,6 +274,8 @@
   const PRINCESS = {
     id: "princess",
     icon: "👸",
+    name: "Princess",
+    cap: "Dress, hair, crown and wings",
     defaults: { dress: "gown", dressColor: "#a259ff", hair: "long", hairColor: "#6b3e26", head: "crown", wings: "none", hold: "wand", skin: "#ffe0c8" },
     categories: [
       { tab: "👗", key: "dress", thumbs: ["gown", "tutu", "mermaid", "petals"], colorKey: "dressColor", colors: CLOTH },
@@ -356,6 +382,8 @@
   const CUPCAKE = {
     id: "cupcake",
     icon: "🧁",
+    name: "Cupcake",
+    cap: "Frosting, sprinkles and toppers",
     defaults: { wrapper: "#a259ff", frosting: "swirl", frostColor: "#ffb3d9", sprinkles: "rainbow", topper: "cherry", stickers: [] },
     categories: [
       { tab: "🧁", key: "wrapper", colors: ["#a259ff", "#ff7ac8", "#5aa9ff", "#7fe0c4", "#ffe14d", "#ff4d6d", "#ffffff", "rainbow"], colorOnly: true },
@@ -419,6 +447,8 @@
   const UNICORN = {
     id: "unicorn",
     icon: "🦄",
+    name: "Unicorn",
+    cap: "Mane, horn and accessories",
     defaults: { body: "#ffffff", mane: "rainbow", horn: "#ffd34d", eyes: "open", extra: "flowers", stickers: [] },
     categories: [
       { tab: "🦄", key: "body", colors: ["#ffffff", "#ffd6ec", "#e6d4ff", "#d4f5ea", "#d6ecff", "#fff3c4", "#ffd8c2"], colorOnly: true },
@@ -481,7 +511,8 @@
 
   function dressMenu() {
     K.show();
-    levelButtons(DRESSUPS.map((d) => [d.icon, () => dressGame(d)]));
+    levelButtons(DRESSUPS.map((d) => [d.icon, () => dressGame(d), d.name, d.cap]),
+      ["Dress & decorate: choose one", "Pick colors, clothes and stickers. It's saved, so you can come back to it later."]);
     area.querySelectorAll(".big-choice").forEach((b) => b.classList.add("huge"));
   }
 
