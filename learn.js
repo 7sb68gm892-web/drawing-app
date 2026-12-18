@@ -28,6 +28,13 @@
     const go = el("button", "level-btn maze play-mine");
     go.append(el("span", "who", "▶️"), el("span", "num", String(mine + 1)));
     go.addEventListener("click", () => game.play(mine));
+    if (game.lab) {
+      const lab = el("button", "level-btn maze lab");
+      lab.append(el("span", "who", "🧪"), el("span", "num", "🎨"));
+      lab.setAttribute("aria-label", "Mix lab");
+      lab.addEventListener("click", game.lab);
+      wrap.append(lab);
+    }
     wrap.append(go);
     for (let i = 0; i < game.levels; i++) {
       const b = el("button", "level-btn maze" + (i === mine ? " mine" : ""));
@@ -508,6 +515,280 @@
     play: sorterGame,
   };
 
+  // =====================================================================
+  // 🎨 Color mixing: a free mixing lab, and a quiz that gets harder
+  // =====================================================================
+  const PAINT = {
+    red: "#ef2b3f", yellow: "#ffd60a", blue: "#2a6ff0", white: "#ffffff", black: "#2a2a2a",
+    orange: "#ff8c1a", green: "#36c24a", purple: "#9440d8", brown: "#8a5a2f",
+    pink: "#ff9cc8", "light blue": "#9ccdff", lavender: "#d0b2ff", gray: "#a3a3a3",
+  };
+  const POTS = ["red", "yellow", "blue", "white", "black"];
+  const hex2rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const rgb2hex = (c) => "#" + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
+  const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  // paint mixing: red, yellow and blue blend like real paint (red + blue = purple),
+  // then white makes it lighter and black makes it darker
+  function mixColor(n) {
+    const hue = n.red + n.yellow + n.blue;
+    const total = hue + n.white + n.black;
+    if (!total) return null;
+    if (!hue) {
+      if (!n.black) return PAINT.white;
+      if (!n.white) return PAINT.black;
+      return rgb2hex(lerp(hex2rgb(PAINT.white), hex2rgb(PAINT.black), n.black / total));
+    }
+    const m = Math.max(n.red, n.yellow, n.blue);
+    const r = n.red / m, y = n.yellow / m, b = n.blue / m;
+    // blend the 8 corners of the paint cube (none, red, yellow, blue, orange, purple, green, brown)
+    const corner = { "000": [255, 255, 255], "100": "red", "010": "yellow", "001": "blue",
+      "110": "orange", "101": "purple", "011": "green", "111": "brown" };
+    let col = [0, 0, 0];
+    for (const key of Object.keys(corner)) {
+      const [R, Y, B] = key.split("").map(Number);
+      const wgt = (R ? r : 1 - r) * (Y ? y : 1 - y) * (B ? b : 1 - b);
+      const c = typeof corner[key] === "string" ? hex2rgb(PAINT[corner[key]]) : corner[key];
+      col = col.map((v, i) => v + c[i] * wgt);
+    }
+    col = lerp(col, [255, 255, 255], (n.white / total) * 0.85);
+    col = lerp(col, [30, 30, 30], (n.black / total) * 0.8);
+    return rgb2hex(col);
+  }
+  // what a 4 year old would call it
+  function mixName(n) {
+    const hue = n.red + n.yellow + n.blue;
+    const total = hue + n.white + n.black;
+    const wf = n.white / total, kf = n.black / total;
+    if (!hue) {
+      if (!n.black) return "white";
+      if (!n.white) return "black";
+      return kf < 0.3 ? "light gray" : kf > 0.7 ? "dark gray" : "gray";
+    }
+    const parts = POTS.slice(0, 3).filter((k) => n[k]);
+    let name;
+    if (parts.length === 1) name = parts[0];
+    else if (parts.length === 3) name = "brown";
+    else {
+      const [a, b] = parts;
+      const big = n[a] >= n[b] ? a : b, small = big === a ? b : a;
+      const pair = { "red yellow": "orange", "blue red": "purple", "blue yellow": "green" }[[a, b].sort().join(" ")];
+      const lean = {
+        "red yellow": "red-orange", "yellow red": "yellow-orange", "yellow blue": "yellow-green",
+        "blue yellow": "blue-green", "red blue": "magenta", "blue red": "violet",
+      };
+      name = n[big] > n[small] * 2 ? lean[big + " " + small] : pair;
+    }
+    if (wf >= 0.3 && kf >= 0.3) return "gray";
+    if (wf >= 1 / 3) return { red: "pink", purple: "lavender", orange: "peach", black: "gray" }[name] || "light " + name;
+    if (kf >= 1 / 3) return "dark " + name;
+    return name;
+  }
+  const mixSay = (a, b) => `${cap(a)} and ${b} make ${mixName({ red: 0, yellow: 0, blue: 0, white: 0, black: 0, [a]: 1, [b]: 1 })}!`;
+  const LAB_INTRO = "Let's mix colors! Tap a paint to put it in the bowl.";
+  const MAX_DROPS = 12;
+  const foundKey = () => "mix-found-" + K.currentPlayer().name;
+  const loadFound = () => { try { return JSON.parse(localStorage.getItem(foundKey())) || []; } catch (e) { return []; } };
+
+  const blob = (color, cls) => {
+    const b = el("span", "paint-blob" + (cls ? " " + cls : ""));
+    if (color) b.style.background = color;
+    return b;
+  };
+
+  let labState = null; // the bowl, kept while she paints with it
+  function mixLab(keep) {
+    K.show();
+    area.innerHTML = "";
+    if (!keep || !labState) labState = { red: 0, yellow: 0, blue: 0, white: 0, black: 0 };
+    const n = labState;
+    const box = el("div", "mixlab");
+    const pots = el("div", "mix-pots");
+    const bowlWrap = el("div", "mix-bowl-wrap");
+    const bowl = el("div", "mix-bowl");
+    const paint = el("div", "mix-paint");
+    const name = el("div", "mix-name");
+    bowl.append(paint);
+    bowlWrap.append(bowl, name);
+    const tools = el("div", "mix-tools");
+    const empty = el("button", "btn", "🫗");
+    empty.setAttribute("aria-label", "Empty the bowl");
+    const brush = el("button", "btn", "🖌️");
+    brush.setAttribute("aria-label", "Paint with it");
+    const again = el("button", "btn", "🔊");
+    again.setAttribute("aria-label", "Say it again");
+    tools.append(empty, again, brush);
+    const found = el("div", "mix-found");
+    box.append(pots, bowlWrap, tools, found);
+    area.append(box);
+
+    const drops = () => POTS.reduce((t, k) => t + n[k], 0);
+    function showFound() {
+      found.innerHTML = "";
+      const list = loadFound();
+      found.append(el("b", "", "🎨 " + list.length));
+      for (const f of list) {
+        const d = blob(f.color, "mini");
+        d.title = f.name;
+        found.append(d);
+      }
+    }
+    function update(speak, poured) {
+      const col = mixColor(n);
+      paint.style.background = col || "transparent";
+      paint.style.height = col ? 30 + Math.min(drops(), MAX_DROPS) * 5 + "%" : "0";
+      brush.disabled = !col;
+      empty.disabled = !col;
+      pots.querySelectorAll("button").forEach((b) => (b.disabled = drops() >= MAX_DROPS));
+      if (!col) { name.textContent = ""; return; }
+      const nm = mixName(n);
+      name.textContent = nm;
+      name.style.color = nm === "white" ? "#b48be0" : col;
+      if (!speak) return;
+      paint.classList.remove("swirl");
+      void paint.offsetWidth;
+      paint.classList.add("swirl");
+      const list = loadFound();
+      const isNew = !list.some((f) => f.name === nm);
+      if (isNew) {
+        list.push({ name: nm, color: col });
+        localStorage.setItem(foundKey(), JSON.stringify(list));
+        showFound();
+        K.happySound();
+        const r = bowl.getBoundingClientRect();
+        K.burst(r.left + r.width / 2, r.top + r.height / 3, ["✨", "⭐", "🎨"], 8);
+      }
+      const used = POTS.filter((k) => n[k]);
+      const intro = used.length === 2 && drops() === 2 ? mixSay(used[0], used[1]) : cap(nm) + "!";
+      K.say(isNew && used.length > 1 ? ["New color!", intro] : intro);
+      if (drops() >= MAX_DROPS && poured) setTimeout(() => K.say("The bowl is full!"), 1800);
+    }
+    for (const k of POTS) {
+      const b = el("button", "mix-pot");
+      b.append(blob(PAINT[k]));
+      b.setAttribute("aria-label", k);
+      b.dataset.paint = k;
+      b.addEventListener("click", () => {
+        if (drops() >= MAX_DROPS) return;
+        // a drop flies from the pot into the bowl
+        const from = b.getBoundingClientRect(), to = bowl.getBoundingClientRect();
+        const drop = blob(PAINT[k], "mix-drop");
+        drop.style.left = from.left + from.width / 2 + "px";
+        drop.style.top = from.top + from.height / 2 + "px";
+        document.body.append(drop);
+        requestAnimationFrame(() => {
+          drop.style.transform = `translate(${to.left + to.width / 2 - from.left - from.width / 2}px, ${to.top + to.height * 0.55 - from.top - from.height / 2}px) scale(.6)`;
+        });
+        setTimeout(() => drop.remove(), 420);
+        K.chime([660, 880], 0.06);
+        n[k]++;
+        setTimeout(() => update(true, true), 380);
+      });
+      pots.append(b);
+    }
+    empty.addEventListener("click", () => {
+      POTS.forEach((k) => (n[k] = 0));
+      K.chime([500, 380, 300], 0.08);
+      update(false);
+      K.say("All clean!");
+    });
+    again.addEventListener("click", () => (drops() ? K.say(cap(mixName(n)) + "!") : K.say(LAB_INTRO)));
+    brush.addEventListener("click", () => {
+      const col = mixColor(n);
+      if (!col) return;
+      window.STUDIO.openPage("blank", () => mixLab(true));
+      window.STUDIO.setColor(col);
+      K.say("Let's paint!");
+    });
+    showFound();
+    update(false);
+    if (!drops()) setTimeout(() => K.say(LAB_INTRO), 300);
+  }
+
+  // the quiz: what do two colors make, and which two make a color
+  const RECIPES = [
+    { a: "red", b: "yellow", c: "orange", lvl: 0 }, { a: "red", b: "blue", c: "purple", lvl: 0 },
+    { a: "yellow", b: "blue", c: "green", lvl: 0 },
+    { a: "red", b: "white", c: "pink", lvl: 2 }, { a: "blue", b: "white", c: "light blue", lvl: 2 },
+    { a: "purple", b: "white", c: "lavender", lvl: 2 }, { a: "black", b: "white", c: "gray", lvl: 2 },
+    { a: "red", b: "yellow", and: "blue", c: "brown", lvl: 3 },
+  ];
+  const MIX_LEVELS = [
+    { from: 0, ask: "make" }, { from: 0, ask: "which" }, { from: 2, ask: "make" }, { from: 3, ask: "both" },
+  ];
+  const ingredients = (r) => (r.and ? `${r.a}, ${r.b} and ${r.and}` : `${r.a} and ${r.b}`);
+  const makeQ = (r) => `What do ${ingredients(r)} make?`;
+  const whichQ = (c) => `Which colors make ${c}?`;
+  const mixAfter = (r) => `${cap(ingredients(r))} make ${r.c}!`;
+  const thatsColor = (c) => `That's ${c}. Try again!`;
+  const wrongPair = (r) => `${cap(ingredients(r))} make ${r.c}. Try again!`;
+  function sum(r, answer) {
+    const row = el("div", "mix-sum");
+    const parts = [r.a, r.b].concat(r.and ? [r.and] : []);
+    parts.forEach((p, i) => {
+      if (i) row.append(el("span", "op", "+"));
+      row.append(answer === "parts" ? blob(null, "ask") : blob(PAINT[p]));
+    });
+    row.append(el("span", "op", "="));
+    row.append(answer === "result" ? blob(null, "ask") : blob(PAINT[r.c]));
+    return row;
+  }
+  const MIX = {
+    id: "mix", icon: "🎨", levels: MIX_LEVELS.length,
+    levelIcon: (i) => ["🔴🟡", "❓🟢", "⚪🩷", "🟤"][i],
+    play: (level) => quiz(MIX, level),
+    lab: () => mixLab(false),
+    round(level, n) {
+      const L = MIX_LEVELS[level];
+      const ask = L.ask === "both" ? (n % 2 ? "which" : "make") : L.ask;
+      const pool = RECIPES.filter((x) => x.lvl <= level && !(ask === "which" && x.and && level < 3));
+      const fresh = pool.filter((x) => x.lvl === L.from);
+      const r = pick(n % 2 === 0 && fresh.length ? fresh : pool);
+      const others = shuffle(pool.filter((x) => x !== r));
+      if (ask === "make") {
+        const wrong = [...new Set(others.map((x) => x.c))].filter((c) => c !== r.c).slice(0, level >= 2 ? 3 : 2);
+        const show = sum(r, "result");
+        return {
+          show,
+          speak: makeQ(r),
+          choices: shuffle([r.c].concat(wrong)).map((c) => ({ content: blob(PAINT[c], "big"), right: c === r.c, wrong: thatsColor(c) })),
+          after: [mixAfter(r), pick(PRAISE)],
+          onRight() { const q = show.querySelector(".ask"); q.classList.remove("ask"); q.style.background = PAINT[r.c]; },
+        };
+      }
+      const wrong = others.filter((x) => x.c !== r.c).slice(0, level >= 2 ? 3 : 2);
+      const pairBox = (x) => {
+        const d = el("span", "pair");
+        [x.a, x.b].concat(x.and ? [x.and] : []).forEach((p) => d.append(blob(PAINT[p])));
+        return d;
+      };
+      const show = sum(r, "parts");
+      return {
+        show,
+        speak: whichQ(r.c),
+        choices: shuffle([r].concat(wrong)).map((x) => ({ content: pairBox(x), right: x === r, wrong: wrongPair(x) })),
+        after: [mixAfter(r), pick(PRAISE)],
+        onRight() {
+          show.querySelectorAll(".ask").forEach((q, i) => { q.classList.remove("ask"); q.style.background = PAINT[[r.a, r.b, r.and][i]]; });
+        },
+      };
+    },
+  };
+  function mixLines() {
+    const out = [LAB_INTRO, "New color!", "All clean!", "The bowl is full!", "Let's paint!"];
+    const names = new Set();
+    const R = [0, 1, 2, 3, 4, 5];
+    for (const r of R) for (const y of R) for (const b of R) for (const w of R) for (const k of R) {
+      if (r + y + b + w + k === 0 || r + y + b + w + k > MAX_DROPS) continue;
+      names.add(mixName({ red: r, yellow: y, blue: b, white: w, black: k }));
+    }
+    for (const nm of names) out.push(cap(nm) + "!", thatsColor(nm));
+    for (let i = 0; i < POTS.length; i++) for (let j = 0; j < POTS.length; j++) if (i !== j) out.push(mixSay(POTS[i], POTS[j]));
+    for (const r of RECIPES) out.push(makeQ(r), whichQ(r.c), mixAfter(r), wrongPair(r));
+    for (const c of Object.keys(PAINT)) out.push(thatsColor(c));
+    return out;
+  }
+  window.MIX_KIT = { mixColor, mixName };
+
   // ---------- everything these games can say (tools/make-voice.py records it) ----------
   function allLines() {
     const out = PRAISE.concat([
@@ -529,7 +810,7 @@
       out.push(shapeName(kind, false), shapeName(kind, true), oops("not a " + SHAPES[kind].name));
     }
     out.push(oops("too big"), oops("too small"));
-    return out;
+    return out.concat(mixLines());
   }
   window.VOICE_LINES = (window.VOICE_LINES || []).concat(allLines);
 
@@ -555,6 +836,19 @@
       thumb: textThumb([["B b", 0.3, 0.3, "#e0559c"], ["🦋 🐻 🎈", 0.22, 0.7]]) },
     { id: "learn-patterns", label: "🔁 🔴🔵", open: () => learnMenu(PATTERNS),
       thumb: textThumb([["🔴🔵🔴🔵❓", 0.17, 0.35], ["🚗🚒🚗🚒❓", 0.17, 0.68]]) },
+    { id: "learn-mix", label: "🎨 Mix colors", open: () => learnMenu(MIX),
+      thumb(ctx, w, h) {
+        textThumb([])(ctx, w, h);
+        const dot = (x, y, r, c) => { ctx.beginPath(); ctx.arc(w * x, h * y, h * r, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill(); };
+        dot(0.2, 0.32, 0.15, PAINT.red); dot(0.5, 0.32, 0.15, PAINT.blue); dot(0.8, 0.32, 0.15, PAINT.yellow);
+        dot(0.35, 0.72, 0.15, PAINT.purple); dot(0.65, 0.72, 0.15, PAINT.green);
+        ctx.fillStyle = "#b48be0";
+        ctx.font = `800 ${Math.floor(h * 0.14)}px system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("+", w * 0.35, h * 0.32);
+        ctx.fillText("+", w * 0.65, h * 0.32);
+      } },
     { id: "learn-shapes", label: "🔷 ⭐ ❤️", open: () => learnMenu(SORTER),
       thumb(ctx, w, h) {
         textThumb([])(ctx, w, h);

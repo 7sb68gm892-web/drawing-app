@@ -968,3 +968,39 @@ canvas.maze { display: block; touch-action: none; }
   .make-sheet h3, .make-sheet .ps-list { grid-column: 1 / -1; }
   .make-sheet .mk-preview { grid-column: 2; grid-row: 2 / span 3; }
 }
+/* 🎨 color mixing */
+.paint-blob { display: inline-block; width: 1em; height: 1em; border-radius: 50%; box-shadow: inset 0 -6px 0 rgba(0, 0, 0, .12), 0 0 0 3px rgba(255, 255, 255, .9), 0 3px 8px rgba(120, 40, 160, .25); vertical-align: middle; }
+.paint-blob.ask { background: repeating-linear-gradient(45deg, #f6ecff 0 10px, #fff 10px 20px); position: relative; }
+.paint-blob.ask::after { content: "?"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: .6em; font-weight: 800; color: #b48be0; }
+.paint-blob.big { font-size: clamp(60px, 9vw, 100px); }
+.mix-sum { display: flex; align-items: center; gap: clamp(8px, 2vw, 22px); font-size: clamp(64px, 14vh, 130px); }
+.mix-sum .op { font-size: .55em; font-weight: 800; color: #b48be0; }
+.choice .pair { display: flex; gap: 8px; font-size: clamp(44px, 7vw, 76px); }
+.level-btn.lab { background: linear-gradient(135deg, #ff9cc8, #b98cff); box-shadow: 0 0 0 4px #fff, 0 6px 0 #e3b2f5; }
+.level-btn.lab .who { font-size: 44px; }
+.level-btn.lab .num { font-size: 34px; }
+.mixlab { width: 100%; height: 100%; display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: 1fr auto; gap: 10px 20px; align-items: center; justify-items: center; padding: 8px 12px; box-sizing: border-box; }
+.mix-pots { display: flex; flex-direction: column; gap: clamp(6px, 1.6vh, 16px); grid-row: 1 / span 2; }
+.mix-pot { font-size: clamp(38px, calc((100vh - 150px) / 5.4), 104px); line-height: 0; padding: 4px; border-radius: 50%; }
+.mix-pot:active { transform: scale(.9); }
+.mix-pot:disabled { opacity: .4; }
+.mix-bowl-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; }
+.mix-bowl { position: relative; width: min(52vh, 40vw); aspect-ratio: 1; border-radius: 50%; background: #fff; overflow: hidden; box-shadow: inset 0 0 0 10px #f1e2ff, inset 0 18px 30px rgba(120, 40, 160, .18), 0 10px 0 #e3b2f5; }
+.mix-paint { position: absolute; left: 0; right: 0; bottom: 0; height: 0; border-radius: 45% 55% 0 0 / 14px 14px 0 0; transition: background .6s, height .4s; }
+.mix-paint.swirl { animation: swirl .7s ease-out; }
+@keyframes swirl { 0% { filter: brightness(1.15); transform: rotate(-4deg) scaleX(1.06); } 60% { transform: rotate(3deg); } 100% { filter: none; transform: none; } }
+.mix-name { font-size: clamp(30px, 6vh, 54px); font-weight: 800; min-height: 1.2em; text-shadow: 0 2px 0 #fff, 0 0 8px #fff; text-transform: capitalize; }
+.mix-tools { display: flex; flex-direction: column; gap: 14px; grid-column: 3; grid-row: 1 / span 2; }
+.mix-tools .btn { position: static; --btn: clamp(56px, 11vh, 80px); }
+.mix-tools .btn:disabled { opacity: .35; }
+.mix-found { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; max-width: 100%; font-size: 26px; }
+.mix-found b { color: #7a3fc0; margin-right: 6px; font-size: 22px; }
+.mix-found .mini { font-size: 26px; }
+.mix-drop { position: fixed; z-index: 60; font-size: 44px; margin: -22px 0 0 -22px; transition: transform .4s ease-in; pointer-events: none; }
+@media (orientation: portrait) {
+  .mixlab { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto; }
+  .mix-pots { flex-direction: row; grid-row: 1; }
+  .mix-tools { flex-direction: row; grid-column: 1; grid-row: 3; }
+  .mix-found { grid-column: 1; grid-row: 4; }
+  .mix-bowl { width: min(70vw, 42vh); }
+}

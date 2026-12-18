@@ -22,7 +22,7 @@
   // Little fingers press slowly or slide a bit, and Android then drops the tap
   // (it becomes a long-press or a scroll). So answer buttons, tap-the-thing
   // counting and memory cards react the moment a finger touches them.
-  const QUICK = ".choice, .count-things.tap .thing, .cards .card";
+  const QUICK = ".choice, .count-things.tap .thing, .cards .card, .mix-pot";
   const quick = (e) => e.target && e.target.closest && e.target.closest(QUICK);
   document.addEventListener("pointerdown", (e) => {
     const t = quick(e);

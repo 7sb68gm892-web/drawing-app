@@ -1136,7 +1136,7 @@
 
   // shared with art.js (gallery, puzzles, stories)
   window.STUDIO = {
-    store, blobToImage, openPage, W, H,
+    store, blobToImage, openPage, setColor, W, H,
     findPage: (id) => ALL_PAGES().find((p) => p.id === id) || null,
     showMenu: () => { $("games").classList.add("hidden"); studio.classList.add("hidden"); menu.classList.remove("hidden"); buildMenu(); keepBackStep(); },
     saveImage: (dataUrl) => shareImage(dataUrl),
