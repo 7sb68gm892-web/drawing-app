@@ -1063,8 +1063,39 @@
     });
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+        swReg = reg;
         document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
       }).catch(() => {});
     });
   }
+
+  // 🔄 button on the home screen: look for a newer version right now
+  let swReg = null;
+  const here = $("versionText").textContent;
+  function updateMsg(text) { $("updateMsg").textContent = text; }
+  $("updateBtn").addEventListener("click", async () => {
+    const btn = $("updateBtn");
+    if (!navigator.onLine) { updateMsg("📴 No internet right now. You have " + here + "."); return; }
+    if (!swReg) { location.reload(); return; }
+    btn.disabled = true;
+    updateMsg("🔄 Checking…");
+    try {
+      await Promise.race([
+        swReg.update(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 15000)),
+      ]);
+      const incoming = swReg.installing || swReg.waiting;
+      if (incoming) {
+        // the new version switches itself on, and the page reloads when it does
+        updateMsg("⬇️ Getting the new version…");
+        setTimeout(() => location.reload(), 12000);
+      } else {
+        updateMsg("✅ You have the newest version (" + here + ").");
+        btn.disabled = false;
+      }
+    } catch (e) {
+      updateMsg("📴 Couldn't reach the internet. You have " + here + ".");
+      btn.disabled = false;
+    }
+  });
 })();
