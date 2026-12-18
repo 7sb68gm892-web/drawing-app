@@ -489,7 +489,7 @@
     go: ["🚗", "🚒", "🚂", "🚓", "🚑", "🚌", "🚜", "🚀", "✈️", "🚁", "🏎️", "🚚", "🚕", "⛵", "🚲", "🛻"],
   };
   CARD_THEMES.mix = CARD_THEMES.cute.slice(0, 8).concat(CARD_THEMES.go.slice(0, 8));
-  const THEME_ICONS = [["cute", "🦄"], ["go", "🚒"], ["mix", "🦄🚒"]];
+  const THEME_ICONS = [["cute", "🦄", "Cute"], ["go", "🚒", "Vehicles"], ["mix", "🦄🚒", "Both"]];
   const theme = () => (CARD_THEMES[localStorage.getItem("memory-theme")] ? localStorage.getItem("memory-theme") : "cute");
   const MEMORY_LEVELS = [
     { cards: 6, cols: 3, colsTall: 2 },
@@ -498,6 +498,28 @@
     { cards: 16, cols: 4, colsTall: 4 },
     { cards: 20, cols: 5, colsTall: 4 },
   ];
+
+  // for grown-ups: what a level screen is (the same words as in Learn)
+  function levelHead(name, extra) {
+    const head = document.createElement("div");
+    head.className = "lp-head";
+    const who = currentPlayer().name;
+    const b = document.createElement("b");
+    b.textContent = name + ": choose a level";
+    const t = document.createElement("span");
+    t.textContent = "▶️ Play starts at " + who + "'s level (gold ring). It goes up by itself as " + who + " gets better." + (extra || "");
+    head.append(b, t);
+    return head;
+  }
+  const levelLabel = (btn, who, num, cap) => {
+    for (const [cls, text] of [["who", who], ["num", num], ["cap", cap]]) {
+      if (text == null) continue;
+      const sp = document.createElement("span");
+      sp.className = cls;
+      sp.textContent = text;
+      btn.append(sp);
+    }
+  };
 
   function memoryMenu() {
     show();
@@ -508,20 +530,25 @@
     // picture set: cute things, vehicles, or a mix
     const themes = document.createElement("div");
     themes.className = "theme-row";
-    for (const [id, icon] of THEME_ICONS) {
+    const tl = document.createElement("span");
+    tl.className = "theme-label";
+    tl.textContent = "Card pictures:";
+    themes.append(tl);
+    for (const [id, icon, name] of THEME_ICONS) {
       const t = document.createElement("button");
       t.className = "theme-btn" + (theme() === id ? " on" : "");
-      t.textContent = icon;
+      levelLabel(t, icon, null, name);
+      t.setAttribute("aria-label", name + " pictures");
       t.addEventListener("click", () => { localStorage.setItem("memory-theme", id); memoryMenu(); });
       themes.append(t);
     }
     // ▶️ plays at her level, which goes up as she gets better
     const mine = getLevel("memory", MEMORY_LEVELS.length - 1);
     const go = document.createElement("button");
-    go.className = "level-btn big-choice play-mine";
-    go.innerHTML = `<span>▶️</span><span class="lvl">${MEMORY_LEVELS[mine].cards}</span>`;
+    go.className = "level-btn maze play-mine";
+    levelLabel(go, "▶️", "Play", "Level " + (mine + 1));
     go.addEventListener("click", () => memoryGame(mine));
-    wrap.append(themes, go);
+    wrap.append(levelHead("Memory match"), themes, go);
     MEMORY_LEVELS.forEach((lvl, i) => {
       const b = document.createElement("button");
       b.className = "level-btn mem" + (i === mine ? " mine" : "");
@@ -530,6 +557,7 @@
       minis.style.gridTemplateColumns = `repeat(${lvl.cols}, 1fr)`;
       for (let k = 0; k < lvl.cards; k++) minis.append(document.createElement("i"));
       b.append(minis);
+      levelLabel(b, null, "Level " + (i + 1), lvl.cards + " cards (" + lvl.cards / 2 + " pairs)");
       b.addEventListener("click", () => memoryGame(i));
       wrap.append(b);
     });
@@ -648,14 +676,18 @@
     const mine = getLevel("maze", MAZES.length - 1);
     const go = document.createElement("button");
     go.className = "level-btn maze play-mine";
-    go.innerHTML = `<span class="who">▶️</span><span class="num">${mine + 1}</span>`;
+    levelLabel(go, "▶️", "Play", "Level " + (mine + 1));
     go.addEventListener("click", () => mazeGame(mine));
-    wrap.append(go);
+    wrap.append(levelHead("Mazes", " ⭐ = finished."), go);
+    const SIZE = ["Tiny", "Small", "Small", "Medium", "Medium", "Medium", "Big", "Big", "Big", "Huge", "Huge", "Huge"];
     MAZES.forEach((m, i) => {
       const b = document.createElement("button");
       b.className = "level-btn maze" + (i === mine ? " mine" : "");
-      b.innerHTML = `<span class="who"></span><span class="num">${i + 1}</span><span class="star">${finished.includes(i) ? "⭐" : ""}</span>`;
-      b.querySelector(".who").textContent = m.who + " " + m.goal;
+      levelLabel(b, m.who + " " + m.goal, "Level " + (i + 1), `${SIZE[i]} maze, ${m.cols}×${m.rows}`);
+      const star = document.createElement("span");
+      star.className = "star";
+      star.textContent = finished.includes(i) ? "⭐" : "";
+      b.append(star);
       b.addEventListener("click", () => mazeGame(i));
       wrap.append(b);
     });

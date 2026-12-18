@@ -544,7 +544,6 @@ button {
   position: absolute;
   inset: 0;
   margin: 0 auto;
-  align-content: safe center;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
@@ -554,6 +553,8 @@ button {
   gap: 26px;
   justify-content: center;
   align-content: center;
+  align-content: safe center; /* when it is taller than the screen, start at the top so nothing is cut off */
+  align-items: center;
   max-width: 1000px;
 }
 .level-btn {
@@ -1046,4 +1047,20 @@ canvas.maze { display: block; touch-action: none; }
   .level-btn.maze:has(.cap) { min-height: 100px; width: 130px; padding: 8px 6px; }
   .level-btn.maze .cap { font-size: 12px; }
   .level-btn.maze .num:not(:only-child) { font-size: 18px; }
+}
+/* memory match level screen */
+.theme-row { align-items: center; flex-wrap: wrap; }
+.theme-label { font-size: 18px; font-weight: 700; color: #7a3fc0; }
+.theme-btn { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.theme-btn .cap { font-size: 15px; font-weight: 700; color: #8a5cc0; }
+.level-btn.mem { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.level-btn.mem .num { font-size: 22px; font-weight: 800; color: #a54df0; }
+.level-btn.mem .cap { font-size: 15px; font-weight: 600; color: #8a5cc0; }
+@media (max-height: 600px) {
+  .theme-btn { font-size: 28px; padding: 6px 14px; }
+  .theme-btn .cap, .level-btn.mem .cap { font-size: 12px; }
+  .level-btn.mem { padding: 10px; }
+  .level-btn.mem .num { font-size: 17px; }
+  .level-btn.mem .minis i { width: 16px; height: 21px; border-radius: 4px; }
+  .theme-label { font-size: 14px; }
 }
