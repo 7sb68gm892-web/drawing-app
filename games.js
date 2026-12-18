@@ -19,6 +19,23 @@
     $("menu").classList.add("hidden");
     screen.classList.remove("hidden");
   }
+  // Little fingers press slowly or slide a bit, and Android then drops the tap
+  // (it becomes a long-press or a scroll). So answer buttons, tap-the-thing
+  // counting and memory cards react the moment a finger touches them.
+  const QUICK = ".choice, .count-things.tap .thing, .cards .card";
+  const quick = (e) => e.target && e.target.closest && e.target.closest(QUICK);
+  document.addEventListener("pointerdown", (e) => {
+    const t = quick(e);
+    if (!t || e.button > 0 || !e.isPrimary) return;
+    e.preventDefault();
+    t.click();
+  }, true);
+  // the browser's own tap afterwards would count twice (keyboard Enter/Space still works)
+  document.addEventListener("click", (e) => {
+    if (e.isTrusted && e.detail > 0 && quick(e)) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  document.addEventListener("contextmenu", (e) => { if (quick(e)) e.preventDefault(); }, true);
+
   function goHome() {
     hush();
     hideTimer();
