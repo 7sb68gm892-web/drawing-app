@@ -35,6 +35,19 @@
     if (e.isTrusted && e.detail > 0 && quick(e)) { e.stopPropagation(); e.preventDefault(); }
   }, true);
   document.addEventListener("contextmenu", (e) => { if (quick(e)) e.preventDefault(); }, true);
+  // iPads only let sound start when a finger lifts, so wake the sound up on every lift
+  const wakeSound = () => {
+    try {
+      const ctx = audioCtx();
+      if (ctx.state !== "running") {
+        const src = ctx.createBufferSource();
+        src.buffer = ctx.createBuffer(1, 1, 22050);
+        src.connect(ctx.destination);
+        src.start(0);
+      }
+    } catch (e) { /* no sound on this device */ }
+  };
+  for (const ev of ["touchend", "pointerup", "click"]) document.addEventListener(ev, wakeSound, true);
 
   function goHome() {
     hush();
