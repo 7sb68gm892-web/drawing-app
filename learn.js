@@ -404,7 +404,14 @@
     { kinds: ["circle", "square", "triangle", "star", "heart", "rectangle", "oval", "diamond", "hexagon"].slice(0, 8) },
     { kinds: ["circle", "square", "triangle", "star"], sizes: true },
     { kinds: ["circle", "square", "triangle", "star", "heart", "oval"], sizes: true },
+    // harder: some pieces start turned round, and a tap turns them
+    { kinds: ["circle", "square", "triangle", "heart", "rectangle"], turn: true },
+    { kinds: ["square", "triangle", "star", "heart", "rectangle", "oval", "diamond"], turn: true },
+    { kinds: ["triangle", "heart", "rectangle", "oval", "star"], turn: true, sizes: true },
+    { kinds: ["circle", "oval", "square", "rectangle", "diamond", "triangle", "heart", "star"], turn: true },
   ];
+  // how far a shape turns before it looks the same again
+  const TURN_REPEAT = { circle: 90, square: 90, rectangle: 180, oval: 180, diamond: 180, hexagon: 180, triangle: 360, heart: 360, star: 360 };
   const svgShape = (kind, fill, stroke, dashed) =>
     `<svg viewBox="0 0 100 100"><g fill="${fill}" stroke="${stroke}" stroke-width="5" stroke-linejoin="round"${dashed ? ' stroke-dasharray="9 7"' : ""}>${SHAPES[kind].svg}</g></svg>`;
 
@@ -450,6 +457,12 @@
       const color = SHAPE_COLORS[i % SHAPE_COLORS.length];
       const p = el("div", "piece");
       p.innerHTML = svgShape(it.kind, color, "rgba(0,0,0,.25)");
+      it.rot = 0;
+      if (lv.turn) {
+        const wrong = [90, 180, 270].filter((a) => a % TURN_REPEAT[it.kind] !== 0);
+        if (wrong.length && Math.random() < 0.8) it.rot = pick(wrong);
+        p.firstChild.style.transform = `rotate(${it.rot}deg)`;
+      }
       Object.assign(p.style, { left: x + "px", top: y + "px", width: s + "px", height: s + "px" });
       board.append(p);
       it.piece = p;
@@ -457,11 +470,14 @@
       drag(it);
     });
 
+    board.items = items; // handy for testing
     let placed = 0, mistakes = 0, started = false, z = 5;
     function drag(it) {
       const p = it.piece;
-      let dx = 0, dy = 0, moving = false;
+      let dx = 0, dy = 0, moving = false, downX = 0, downY = 0;
       p.addEventListener("pointerdown", (e) => {
+        downX = e.clientX;
+        downY = e.clientY;
         if (it.done) return;
         e.preventDefault();
         if (!started) { started = true; K.startTimer(); }
@@ -478,14 +494,32 @@
         p.style.left = e.clientX - dx + "px";
         p.style.top = e.clientY - dy + "px";
       });
-      const drop = () => {
+      const drop = (e) => {
         if (!moving) return;
         moving = false;
         p.classList.remove("lifted");
+        // a tap without dragging turns the shape (on the turning levels)
+        if (lv.turn && e && e.type === "pointerup" && Math.hypot(e.clientX - downX, e.clientY - downY) < 10) {
+          it.rot = (it.rot + 90) % 360;
+          p.firstChild.style.transform = `rotate(${it.rot}deg)`;
+          K.chime([520, 700], 0.06);
+          return;
+        }
         const s = size(it);
         const cx = p.offsetLeft + s / 2, cy = p.offsetTop + s / 2;
         const near = items.find((o) => !o.filled && Math.hypot(o.hole.cx - cx, o.hole.cy - cy) < Math.max(36, size(o) * 0.45));
         if (!near) return;
+        const turnedRight = it.rot % TURN_REPEAT[it.kind] === 0;
+        if (near.kind === it.kind && near.big === it.big && !turnedRight) {
+          // right hole, but it needs turning
+          K.chime([300, 240], 0.12);
+          K.say(TURN_HINT);
+          p.classList.add("back");
+          p.style.left = it.home[0] + "px";
+          p.style.top = it.home[1] + "px";
+          setTimeout(() => p.classList.remove("back"), 350);
+          return;
+        }
         if (near.kind === it.kind && near.big === it.big) {
           it.done = true;
           near.filled = true;
@@ -511,16 +545,19 @@
       p.addEventListener("pointerup", drop);
       p.addEventListener("pointercancel", drop);
     }
-    setTimeout(() => K.say(lv.sizes ? SORT_INTRO_SIZES : SORT_INTRO), 300);
+    setTimeout(() => K.say(lv.turn ? SORT_INTRO_TURN : lv.sizes ? SORT_INTRO_SIZES : SORT_INTRO), 300);
   }
   const shapeName = (kind, little) => cap((little ? "little " : "") + SHAPES[kind].name) + "!";
   const oops = (what) => `Oops, that hole is ${what}. Try another one!`;
   const SORT_INTRO = "Put each shape in its matching hole!";
   const SORT_INTRO_SIZES = "Put each shape in its hole. Big shapes in big holes, little shapes in little holes!";
+  const SORT_INTRO_TURN = "Some shapes are turned around. Tap a shape to turn it, then put it in its hole!";
+  const TURN_HINT = "Almost! Tap the shape to turn it, so it fits.";
   const SORTER = {
     id: "shapes", icon: "🔷", levels: SORT_LEVELS.length,
-    name: "Shape sorter", levelInfo: (i) => SORT_LEVELS[i].kinds.length + " shapes" + (SORT_LEVELS[i].sizes ? ", big & small" : ""),
-    levelIcon: (i) => (SORT_LEVELS[i].sizes ? "🔷🔹 " : "🔷 ") + SORT_LEVELS[i].kinds.length * (SORT_LEVELS[i].sizes ? 2 : 1),
+    name: "Shape sorter",
+    levelInfo: (i) => SORT_LEVELS[i].kinds.length * (SORT_LEVELS[i].sizes ? 2 : 1) + " shapes" + (SORT_LEVELS[i].sizes ? ", big & small" : "") + (SORT_LEVELS[i].turn ? ", tap to turn" : ""),
+    levelIcon: (i) => (SORT_LEVELS[i].turn ? "🔄 " : SORT_LEVELS[i].sizes ? "🔷🔹 " : "🔷 ") + SORT_LEVELS[i].kinds.length * (SORT_LEVELS[i].sizes ? 2 : 1),
     play: sorterGame,
   };
 
@@ -803,7 +840,7 @@
   function allLines() {
     const out = PRAISE.concat([
       "Try again!", "Let's count again!", "Level up! You are getting so good at this!", "You did it!",
-      "What is missing?", "What comes next?", "Hmm, look at the pattern again!", SORT_INTRO, SORT_INTRO_SIZES,
+      "What is missing?", "What comes next?", "Hmm, look at the pattern again!", SORT_INTRO, SORT_INTRO_SIZES, SORT_INTRO_TURN, TURN_HINT,
     ]);
     for (const [, one, many] of THINGS) {
       out.push(`How many ${many}?`);

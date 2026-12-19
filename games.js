@@ -35,6 +35,38 @@
     if (e.isTrusted && e.detail > 0 && quick(e)) { e.stopPropagation(); e.preventDefault(); }
   }, true);
   document.addEventListener("contextmenu", (e) => { if (quick(e)) e.preventDefault(); }, true);
+  // Safety net for every other button: if a finger taps a button (without scrolling)
+  // and the device drops the tap (a slow press, a wobble, or the finger ending just
+  // off the edge while the button shrinks), press it for them.
+  let down = null;
+  let rescuedAt = 0, rescuedBtn = null;
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.isPrimary && e.button <= 0 && e.target.closest && e.target.closest("button");
+    down = b && !quick(e) ? { b, x: e.clientX, y: e.clientY } : null;
+  }, true);
+  document.addEventListener("pointercancel", () => { down = null; }, true);
+  document.addEventListener("pointerup", (e) => {
+    const d = down;
+    down = null;
+    if (!d || !e.isPrimary || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 24) return; // that was a scroll or drag
+    let clicked = false;
+    const saw = (ev) => { if (ev.isTrusted && ev.target.closest && ev.target.closest("button") === d.b) clicked = true; };
+    document.addEventListener("click", saw, true);
+    setTimeout(() => {
+      document.removeEventListener("click", saw, true);
+      if (clicked || !d.b.isConnected || d.b.disabled || d.b.offsetParent === null) return;
+      rescuedAt = Date.now();
+      rescuedBtn = d.b;
+      d.b.click();
+    }, 300);
+  }, true);
+  // if the device's own tap turns up late after all, don't press the button twice
+  document.addEventListener("click", (e) => {
+    if (e.isTrusted && rescuedBtn && Date.now() - rescuedAt < 800 && e.target.closest && e.target.closest("button") === rescuedBtn) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
   // iPads only let sound start when a finger lifts, so wake the sound up on every lift
   const wakeSound = () => {
     try {

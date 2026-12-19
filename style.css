@@ -1080,3 +1080,4 @@ canvas.maze { display: block; touch-action: none; }
 .cat-intro b { font-size: 22px; }
 .cat-intro span { font-size: 15px; max-width: 760px; }
 @media (max-height: 600px) { .cat-intro b { font-size: 18px; } .cat-intro span { font-size: 13px; } }
+.sorter .piece svg { transition: transform .2s ease-out; }
